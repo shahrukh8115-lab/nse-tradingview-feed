@@ -1,7 +1,9 @@
 # nse-tradingview-feed
 
-Java ETL that pulls NSE daily price band and ASM/LTASM data, formats it for
-TradingView `request.seed()`, and auto-publishes via GitHub Actions.
+Java ETL that collects NSE daily price-band and ASM/LTASM metadata and stores
+current snapshots plus dated historical archives. GitHub Actions builds and
+validates the feature branch. A hosted TradingView-compatible UDF service is
+not included or deployed yet.
 
 ---
 
@@ -31,8 +33,8 @@ TradingView `request.seed()`, and auto-publishes via GitHub Actions.
 │                  DataMerger                                     │
 │           mergeFull() / mergeDelta()                            │
 │                     │                                           │
-│                  SeedWriter                                     │
-│              data/<SYMBOL>.csv                                  │
+│             SeedWriter + OhlcExportWriter                       │
+│       data/nse_metadata.csv + nse_udf_ohlc.csv                  │
 └─────────────────────────────────────────────────────────────────┘
 ```
 
@@ -94,9 +96,17 @@ Without the two-step warm-up NSE returns 401 or an empty response.
 
 ---
 
-## TradingView Seed Format
+## Current exports (not yet a TradingView feed)
 
-Each symbol gets a file `data/<SYMBOL>.csv` appended with one row per trading day:
+The ETL writes `data/nse_metadata.csv` and `data/nse_udf_ohlc.csv` as current
+symbol snapshots. `nse_udf_ohlc.csv` is a metadata-packing experiment, not
+historical OHLC bars: it has no timestamp column and keeps one row per symbol.
+The values are packed into standard OHLCV columns for a possible custom
+consumer, but this alone does not implement TradingView's UDF protocol.
+
+The legacy per-symbol seed format described below is retained for reference;
+it should not be interpreted as a deployed or currently validated TradingView
+`request.seed()` data source.
 
 ```
 date,open,high,low,close,volume
@@ -150,8 +160,14 @@ java -jar target/nse-tradingview-feed.jar --force-full --date 2026-05-16
 
 ## GitHub Actions
 
-The workflow runs daily at **04:30 IST (23:00 UTC)** — after NSE publishes
-end-of-day files. Monday runs automatically use cold-start mode.
+The workflow is configured for daily execution at **04:30 IST (23:00 UTC)**.
+Feature-branch push builds and runs the historical smoke tests; it deliberately
+skips the normal ETL and data commits. Scheduled/manual ETL runs collect data
+when NSE files are available. Monday runs automatically use cold-start mode.
+
+The workflow does not host a UDF server. `UDF_SERVER_URL` is currently unset,
+and the repository contains a pusher client only. Therefore a successful
+GitHub Actions run does not mean TradingView can connect to this project.
 
 ---
 
@@ -240,3 +256,13 @@ a weekend, validates unique dated security keys and EQ/BE price coverage, and
 runs the same backfill twice to verify byte-identical output. These are smoke
 tests for the selected dates, not proof that every historical year is available
 from NSE archives.
+
+
+## TradingView integration status
+
+A complete TradingView integration still requires a reachable UDF-compatible
+HTTP server implementing at least `/config`, `/symbols`, `/search`,
+`/symbol_info`, and `/history`, plus timestamped historical records and a
+validated source for the circuit-price fields. Neither the server nor a public
+endpoint is currently deployed. Do not configure TradingView against this
+repository as though it were already a working data feed.
