@@ -53,25 +53,31 @@ deployment. This repository does not deploy or host the service.
 The feed is end-of-day only. It is not a broker execution feed and must not be
 used as a source of rupee circuit limits.
 
-## One-click Render setup
+## Live deployment
 
-The repository includes a `render.yaml` Blueprint for a free Docker web
-service. Before creating it, first run the GitHub Actions workflow manually
-with a historical range (both backfill dates are required) so that
-`data/history/price_bands_YYYY.csv.gz` is committed to this branch.
+The service is deployed on Render from `feature/historical-circuit-data`:
 
-Then:
-1. Open https://render.com/ and sign in.
-2. Choose **New → Blueprint** and connect
-   `shahrukh8115-lab/nse-tradingview-feed`.
-3. Select branch `feature/historical-circuit-data` and approve the
-   `render.yaml` service named `nse-band-udf`.
-4. Wait for the Docker build and deployment. Render will show the public
-   HTTPS service URL.
-5. Verify `/health`, `/config`, and
-   `/search?query=REL&limit=5` on that URL before configuring TradingView.
+- Base URL: https://nse-band-udf-q1lr.onrender.com
+- Health: https://nse-band-udf-q1lr.onrender.com/health
+- TradingView config: https://nse-band-udf-q1lr.onrender.com/config
+- Symbol search: https://nse-band-udf-q1lr.onrender.com/search?query=REL&limit=5
 
-The Blueprint is deployment configuration, not a deployed service. Creating
-the Render service requires the repository owner's Render login and explicit
-GitHub authorization; this workspace has no Render account credentials and
-cannot complete that account authorization on the owner's behalf.
+The 2026 historical archive was generated for the range 2026-01-01 through
+2026-12-01 and committed as `data/history/price_bands_2026.csv.gz`. The
+backfill workflow validates the compressed archive and its date/symbol
+coverage before committing it. The Render deployment is configured for
+automatic deploys from this feature branch.
+
+Before relying on the public service, verify the live JSON responses for
+`/health`, `/config`, `/search`, `/symbols`, and `/history` in a browser or
+HTTP client. Process health alone does not prove that historical data is
+being served correctly.
+
+## TradingView connection
+
+In TradingView, use the Charting Library with a custom UDF-compatible datafeed
+pointing to the base URL above. Search for symbols using the prefix
+`NSEBAND:` (for example `NSEBAND:RELIANCE`) and select daily resolution
+(`1D`). This is not a Pine Script data source and does not add a feed to the
+standard TradingView website by itself; a custom Charting Library integration
+is required.
