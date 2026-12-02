@@ -1,6 +1,7 @@
 name: NSE EOD Feed ETL
 
 on:
+  workflow_call:
   push:
     branches:
       - feature/historical-circuit-data
@@ -34,7 +35,7 @@ on:
         default: ''
 
 concurrency:
-  group: nse-price-band-archive-${{ github.ref }}
+  group: nse-price-band-archive-feature-historical-circuit-data
   cancel-in-progress: false
 
 jobs:
@@ -46,6 +47,7 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
         with:
+          ref: feature/historical-circuit-data
           fetch-depth: 1
 
       - name: Set up Java 17
@@ -147,12 +149,12 @@ jobs:
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
-          git fetch origin "+refs/heads/$GITHUB_REF_NAME:refs/remotes/origin/$GITHUB_REF_NAME"
-          git reset --mixed "origin/$GITHUB_REF_NAME"
+          git fetch origin "+refs/heads/feature/historical-circuit-data:refs/remotes/origin/feature/historical-circuit-data"
+          git reset --mixed "origin/feature/historical-circuit-data"
           git add data/history/
           git diff --cached --quiet && { echo "Historical archive unchanged."; exit 0; }
           git commit -m "data: refresh historical circuit archive"
-          git push origin "HEAD:$GITHUB_REF_NAME"
+          git push origin "HEAD:feature/historical-circuit-data"
 
       - name: Run ETL
         if: github.event_name != 'push'
@@ -213,8 +215,8 @@ jobs:
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
-          git fetch origin "+refs/heads/$GITHUB_REF_NAME:refs/remotes/origin/$GITHUB_REF_NAME"
-          git reset --mixed "origin/$GITHUB_REF_NAME"
+          git fetch origin "+refs/heads/feature/historical-circuit-data:refs/remotes/origin/feature/historical-circuit-data"
+          git reset --mixed "origin/feature/historical-circuit-data"
           git add data/
           git diff --cached --quiet || git commit -m "chore: NSE EOD data $(TZ=Asia/Kolkata date +'%Y-%m-%d')"
-          git push origin "HEAD:$GITHUB_REF_NAME"
+          git push origin "HEAD:feature/historical-circuit-data"
