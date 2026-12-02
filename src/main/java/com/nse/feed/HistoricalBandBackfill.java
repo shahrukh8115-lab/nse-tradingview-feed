@@ -16,10 +16,8 @@ import java.util.zip.GZIPOutputStream;
 
 /**
  * Backfills dated NSE complete price-band snapshots.
- *
- * Each annual gzip file contains the exact dated sec_list snapshot. Missing
- * dates are skipped and never forward-filled. The date is the date in the
- * requested NSE archive filename; it is not guessed from a neighbouring file.
+ * Each annual gzip file contains exact dated sec_list snapshots. Missing
+ * dates are skipped and never forward-filled.
  */
 public class HistoricalBandBackfill {
     private static final Logger log = LoggerFactory.getLogger(HistoricalBandBackfill.class);
@@ -40,39 +38,49 @@ public class HistoricalBandBackfill {
             throw new IllegalArgumentException("Backfill start date must be on or before end date.");
         }
         Files.createDirectories(historyDir);
-        Map<Integer, Map<String, String>> byYear = new TreeMap<>();
         int found = 0;
         int missing = 0;
 
         log.info("[History] Backfill range {} to {} (calendar days; weekends skipped).", from, to);
-        for (LocalDate date = from; !date.isAfter(to); date = date.plusDays(1)) {
-            if (NseClient.isWeekend(date)) continue;
-            String csv = client.downloadSecListExact(date);
-            if (csv == null) {
-                missing++;
-                continue;
-            }
-            List<PriceBandRecord> rows = parser.parseSecListCsv(csv);
-            if (rows.isEmpty()) {
-                log.warn("[History] Empty/invalid sec_list for {}; not recording it.", date);
-                missing++;
-                continue;
-            }
-            Map<String, String> yearRows = byYear.computeIfAbsent(date.getYear(), y -> loadYear(y));
-            for (PriceBandRecord row : rows) {
-                String key = date + "|" + row.getSymbol() + "|" + row.getSeries();
-                yearRows.put(key, toCsv(date, row));
-            }
-            found++;
-            log.info("[History] {}: {} symbols", date, rows.size());
-            pause();
-        }
+        // Process one year at a time to keep memory bounded for multi-year backfills.
+        for (int year = from.getYear(); year <= to.getYear(); year++) {
+            LocalDate yearStart = LocalDate.of(year, 1, 1);
+            LocalDate yearEnd = LocalDate.of(year, 12, 31);
+            LocalDate start = from.isAfter(yearStart) ? from : yearStart;
+            LocalDate end = to.isBefore(yearEnd) ? to : yearEnd;
+            Map<String, String> yearRows = null;
+            int yearFound = 0;
 
-        for (Map.Entry<Integer, Map<String, String>> year : byYear.entrySet()) {
-            writeYear(year.getKey(), year.getValue());
+            for (LocalDate date = start; !date.isAfter(end); date = date.plusDays(1)) {
+                if (NseClient.isWeekend(date)) continue;
+                String csv = client.downloadSecListExact(date);
+                if (csv == null) {
+                    missing++;
+                    continue;
+                }
+                List<PriceBandRecord> rows = parser.parseSecListCsv(csv);
+                if (rows.isEmpty()) {
+                    log.warn("[History] Empty/invalid sec_list for {}; not recording it.", date);
+                    missing++;
+                    continue;
+                }
+                if (yearRows == null) yearRows = loadYear(year);
+                for (PriceBandRecord row : rows) {
+                    String key = date + "|" + row.getSymbol() + "|" + row.getSeries();
+                    yearRows.put(key, toCsv(date, row));
+                }
+                yearFound++;
+                found++;
+                log.info("[History] {}: {} symbols", date, rows.size());
+                pause();
+            }
+
+            if (yearRows != null) {
+                writeYear(year, yearRows);
+                log.info("[History] Year {} complete: {} archive dates found.", year, yearFound);
+            }
         }
-        log.info("[History] Complete. Dated files found: {}, missing/holiday dates: {}, year files updated: {}.",
-                found, missing, byYear.size());
+        log.info("[History] Complete. Dated files found: {}, missing/holiday dates: {}.", found, missing);
     }
 
     private Map<String, String> loadYear(int year) {
@@ -81,12 +89,12 @@ public class HistoricalBandBackfill {
         if (!Files.exists(file)) return rows;
         try (BufferedReader reader = new BufferedReader(new java.io.InputStreamReader(
                 new GZIPInputStream(Files.newInputStream(file)), StandardCharsets.UTF_8))) {
-            String line = reader.readLine(); // header
+            reader.readLine(); // header
+            String line;
             while ((line = reader.readLine()) != null) {
                 String[] cells = line.split(",", -1);
                 if (cells.length < 5) continue;
-                String key = cells[0] + "|" + cells[1] + "|" + cells[2];
-                rows.put(key, line);
+                rows.put(cells[0] + "|" + cells[1] + "|" + cells[2], line);
             }
         } catch (IOException e) {
             throw new IllegalStateException("Cannot read existing historical file " + file, e);
@@ -127,6 +135,9 @@ public class HistoricalBandBackfill {
 
     private void pause() {
         try { Thread.sleep(150L); }
-        catch (InterruptedException e) { Thread.currentThread().interrupt(); }
+        catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            throw new IllegalStateException("Historical backfill interrupted.", e);
+        }
     }
 }
