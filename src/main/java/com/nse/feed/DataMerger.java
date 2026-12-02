@@ -31,7 +31,13 @@ public class DataMerger {
 
     public List<MergedRecord> mergeFull(List<PriceBandRecord> priceBands,
                                         Map<String, AsmRecord> asmMap) {
-        LocalDate today  = LocalDate.now();
+        return mergeFull(LocalDate.now(), priceBands, asmMap);
+    }
+
+    public List<MergedRecord> mergeFull(LocalDate tradeDate,
+                                        List<PriceBandRecord> priceBands,
+                                        Map<String, AsmRecord> asmMap) {
+        LocalDate today = tradeDate;
         List<MergedRecord> merged = new ArrayList<>(priceBands.size());
 
         for (PriceBandRecord pb : priceBands)
@@ -53,7 +59,14 @@ public class DataMerger {
     public List<MergedRecord> mergeDelta(Map<String, PriceBandRecord> deltaMap,
                                          Map<String, AsmRecord>       asmMap,
                                          Map<String, AsmRecord>       prevAsmMap) {
-        LocalDate today = LocalDate.now();
+        return mergeDelta(LocalDate.now(), deltaMap, asmMap, prevAsmMap);
+    }
+
+    public List<MergedRecord> mergeDelta(LocalDate tradeDate,
+                                         Map<String, PriceBandRecord> deltaMap,
+                                         Map<String, AsmRecord>       asmMap,
+                                         Map<String, AsmRecord>       prevAsmMap) {
+        LocalDate today = tradeDate;
         List<MergedRecord> merged = new ArrayList<>();
         // Effective ASM: use today's full response; fall back to yesterday's if empty
         Map<String, AsmRecord> eff = asmMap.isEmpty() ? prevAsmMap : asmMap;
