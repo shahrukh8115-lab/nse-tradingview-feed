@@ -141,7 +141,7 @@ public class Main {
                 seedWriter.writeFull(merged);
 
                 // Write OHLC export CSV + push to UDF server
-                ohlcWriter.write(merged);
+                ohlcWriter.writeFull(merged);
                 udfPusher.push();
 
                 writeSentinel(tradeDate);
