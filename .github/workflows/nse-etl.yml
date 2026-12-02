@@ -81,7 +81,8 @@ jobs:
           with gzip.open(path, "rt", newline="", encoding="utf-8") as source:
               reader = csv.DictReader(source)
               expected_header = ["DATE", "SOURCE_DATE", "SYMBOL", "SERIES",
-                                 "BAND_PCT", "BAND_LABEL", "PREV_CLOSE", "LAST_PRICE"]
+                                 "BAND_PCT", "BAND_LABEL", "PREV_CLOSE", "LAST_PRICE",
+                                 "LOWER_BAND_EST", "UPPER_BAND_EST", "BAND_PRICE_STATUS"]
               assert reader.fieldnames == expected_header, reader.fieldnames
               for row in reader:
                   date = row["DATE"]
@@ -95,6 +96,13 @@ jobs:
                       eligible[date] += 1
                       if row["PREV_CLOSE"] and row["LAST_PRICE"]:
                           matched[date] += 1
+                      status = row["BAND_PRICE_STATUS"]
+                      assert status in {"ESTIMATED", "OFFICIAL", "PARTIAL_OFFICIAL_DATA",
+                                        "NO_BAND_OR_UNAVAILABLE", "UNAVAILABLE"}, status
+                      if status == "ESTIMATED":
+                          assert row["LOWER_BAND_EST"] and row["UPPER_BAND_EST"], row
+                      else:
+                          assert not row["LOWER_BAND_EST"] and not row["UPPER_BAND_EST"], row
                       status = row["BAND_PRICE_STATUS"]
                       assert status in {"ESTIMATED", "OFFICIAL", "PARTIAL_OFFICIAL_DATA",
                                         "NO_BAND_OR_UNAVAILABLE", "UNAVAILABLE"}, status
