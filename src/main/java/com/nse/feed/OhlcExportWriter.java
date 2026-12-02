@@ -130,8 +130,8 @@ public class OhlcExportWriter {
      *
      * <ul>
      *   <li>open   = BAND_PCT</li>
-     *   <li>high   = LOWER_BAND</li>
-     *   <li>low    = UPPER_BAND</li>
+     *   <li>high   = UPPER_BAND</li>
+     *   <li>low    = LOWER_BAND</li>
      *   <li>close  = ASM_CODE  (integer code, never fractional)</li>
      *   <li>volume = LAST_PRICE</li>
      * </ul>
