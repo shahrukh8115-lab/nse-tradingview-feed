@@ -200,6 +200,8 @@ Each annual gzip file contains:
 | `SYMBOL`, `SERIES` | NSE security identifier |
 | `BAND_PCT`, `BAND_LABEL` | Band percentage and source label |
 | `PREV_CLOSE`, `LAST_PRICE` | Prices from the exact-date NSE full securities bhavdata |
+| `LOWER_BAND_EST`, `UPPER_BAND_EST` | Indicative rupee limits calculated from previous close and published band % |
+| `BAND_PRICE_STATUS` | `ESTIMATED`, `OFFICIAL`, `PARTIAL_OFFICIAL_DATA`, `NO_BAND_OR_UNAVAILABLE`, or `UNAVAILABLE` |
 
 NSE's dated `sec_list` is published after the close and is treated as the
 band master for the next trading session. The backfill therefore records its
@@ -214,7 +216,7 @@ java -jar target/nse-feed-1.0.0.jar --backfill-from 2026-11-26 --backfill-to 202
 ```
 
 The backfill is idempotent: rows are upserted by `DATE|SYMBOL|SERIES` into
-the annual archive. Missing price matches remain blank; they are not estimated.
+the annual archive. Missing previous-close matches remain blank and receive `UNAVAILABLE`; no stale prices are forward-filled. When the absolute official limits are absent, the archive separately calculates `LOWER_BAND_EST` and `UPPER_BAND_EST` and labels them `ESTIMATED`. The estimator gives complete official lower/upper values priority, refuses to overwrite partially supplied official data, and does not calculate for a zero/no-band percentage.
 
 **Important data limitation:** NSE's `sec_list` archive provides the applicable
 band percentage/label, not the exact exchange-published upper and lower circuit
@@ -247,7 +249,10 @@ subject to a dynamic 10% band that may be flexed under exchange criteria.
 Consequently, the archive must preserve the published band category and
 previous close separately. Any calculated rupee upper/lower values must be
 marked as derived until an exchange file containing those exact values is
-validated. See NSE's [Daily review of Price Bands](https://www.nseindia.com/static/regulations/daily-price-bands-reports).
+validated. The current estimator rounds to two decimal places for display only;
+it does not claim to reproduce symbol-specific NSE tick-size rounding. These
+estimated fields are currently part of the historical archive only and are
+not yet fed into the daily TradingView/UDF export. See NSE's [Daily review of Price Bands](https://www.nseindia.com/static/regulations/daily-price-bands-reports).
 
 ### Historical backfill validation
 
