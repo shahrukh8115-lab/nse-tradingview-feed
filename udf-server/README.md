@@ -7,11 +7,7 @@ needed for daily historical charting: `/config`, `/search`, `/symbols`,
 ## Important data meaning
 
 This service exposes a **band-percentage metadata series**, not normal stock
-price candles. For `NSEBAND:RELIANCE`, each daily OHLC value equals the NSE
-published `BAND_PCT`; volume carries the exact-date bhavdata `LAST_PRICE`.
-Only EQ and BE series are exposed. The underlying archive does not contain
-verified rupee upper/lower circuit prices or historical ASM state, so neither
-is fabricated or returned.
+price candles. For `NSEBAND:RELIANCE`, the UDF OHLC fields carry metadata rather than market candles: `open` = NSE-published `BAND_PCT`, `high` = upper rupee circuit value, `low` = lower rupee circuit value, `close` = provenance code (`0` unavailable, `1` estimated, `2` official), and `volume` = exact-date bhavdata `LAST_PRICE`. The current historical archive contains separately labelled estimates only; it does not currently ingest official absolute circuit prices. Estimates are never represented as official. Only EQ and BE series are exposed.
 
 Use the TradingView symbol `NSEBAND:SYMBOL` and daily resolution (`1D`).
 Only history actually present in `data/history/price_bands_YYYY.csv.gz` is
@@ -40,6 +36,18 @@ docker run --rm -p 8080:8080 -v "$PWD/data/history:/app/data/history:ro" nse-ban
 Set `NSE_DATA_DIR` to the mounted archive directory if it differs. Put the
 service behind HTTPS and configure access controls/rate limits before public
 deployment. This repository does not deploy or host the service.
+
+## UDF field mapping
+
+| UDF field | Meaning |
+|---|---|
+| `open` | Published band percentage |
+| `high` | Upper circuit price (currently estimate only when status code is 1) |
+| `low` | Lower circuit price (currently estimate only when status code is 1) |
+| `close` | Provenance code: 0 unavailable, 1 estimated, 2 official |
+| `volume` | Last traded price from bhavdata |
+
+The Pine companion indicator decodes these fields and displays `ESTIMATED`, `OFFICIAL`, or `Unavailable`. A future official source can populate the same fields without changing the distinction.
 
 ## UDF endpoints
 
