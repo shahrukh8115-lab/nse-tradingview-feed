@@ -106,15 +106,19 @@ public class HistoricalBandBackfill {
                 }
 
                 if (yearRows == null) yearRows = loadYear(year);
+                int matchedPrices = 0;
                 for (PriceBandRecord row : rows) {
                     String key = effectiveDate + "|" + row.getSymbol() + "|" + row.getSeries();
                     String[] price = prices.get(row.getSymbol() + "|" + row.getSeries());
+                    if (price != null && !price[0].isBlank() && !price[1].isBlank()) {
+                        matchedPrices++;
+                    }
                     yearRows.put(key, toCsv(effectiveDate, sourceDate, row, price));
                 }
                 yearFound++;
                 found++;
-                log.info("[History] Effective {} (sec_list {}): {} symbols, {} price matches",
-                        effectiveDate, sourceDate, rows.size(), prices.size());
+                log.info("[History] Effective {} (sec_list {}): {} symbols, {} matched prices, {} missing prices",
+                        effectiveDate, sourceDate, rows.size(), matchedPrices, rows.size() - matchedPrices);
                 pause();
             }
 
@@ -137,7 +141,7 @@ public class HistoricalBandBackfill {
             while ((line = reader.readLine()) != null) {
                 String[] cells = line.split(",", -1);
                 if (cells.length < 8) continue;
-                rows.put(cells[0] + "|" + cells[1] + "|" + cells[2], line);
+                rows.put(cells[0] + "|" + cells[2] + "|" + cells[3], line);
             }
         } catch (IOException e) {
             throw new IllegalStateException("Cannot read existing historical file " + file, e);
