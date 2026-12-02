@@ -221,6 +221,18 @@ updates. The historical report has not yet been integrated into the annual
 archive; its underlying download/API contract and maximum historical
 coverage still need validation.
 
+**Do not confuse the `circuit_DDMMYYYY.csv` report with security price
+limits.** NSE labels this report **Update Circuit breaker**; it is a separate
+circuit-breaker configuration report and is not the complete security-wise
+price-band master. The complete price-band list is `sec_list_DDMMYYYY.csv`.
+NSE's daily price-band guidance describes fixed bands as a percentage of the
+previous close; securities with derivatives do not have a fixed band and are
+subject to a dynamic 10% band that may be flexed under exchange criteria.
+Consequently, the archive must preserve the published band category and
+previous close separately. Any calculated rupee upper/lower values must be
+marked as derived until an exchange file containing those exact values is
+validated. See NSE's [Daily review of Price Bands](https://www.nseindia.com/static/regulations/daily-price-bands-reports).
+
 ### Historical backfill validation
 
 The feature-branch workflow checks four consecutive trading sessions spanning
