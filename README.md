@@ -258,7 +258,7 @@ populated from the daily current-snapshot ETL. See NSE's [Daily review of Price 
 
 The feature-branch workflow checks four consecutive trading sessions spanning
 a weekend, validates unique dated security keys, estimate/status consistency,
-and EQ/BE price coverage, and runs the same backfill twice to verify byte-identical output. It also runs UDF endpoint tests for the field mapping. Scheduled/manual EOD runs refresh a rolling seven-day historical archive window after the normal ETL and commit the archive with the daily data, allowing the Render service to redeploy with the latest available NSE session. These are smoke
+and EQ/BE price coverage, and runs the same backfill twice to verify byte-identical output. It also runs UDF endpoint tests for the field mapping. Manual EOD workflow runs on this feature branch refresh a rolling seven-day historical archive window after the normal ETL and commit the archive with the daily data, allowing the Render service to redeploy with the latest available NSE session. GitHub scheduled workflows run only from the repository's default branch (`main`); because this work has intentionally remained on the feature branch, unattended daily scheduling is not active yet. Enabling it requires either merging the workflow into `main` or configuring an external scheduler. These are smoke
 tests for the selected dates, not proof that every historical year is available
 from NSE archives.
 
