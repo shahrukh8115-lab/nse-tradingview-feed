@@ -50,7 +50,7 @@ jobs:
       - name: Build JAR
         run: mvn -q clean package -DskipTests
 
-      - name: Historical archive smoke test (one session)
+      - name: Historical archive smoke test (two sessions)
         if: github.event_name == 'push'
         run: |
           echo "Validating effective session 2026-11-30 using the prior NSE sec_list and exact-date bhavdata."
@@ -64,6 +64,7 @@ jobs:
           seen = set()
           totals = {date: 0 for date in expected_dates}
           matched = {date: 0 for date in expected_dates}
+          eligible = {date: 0 for date in expected_dates}
           source_dates = {}
           with gzip.open(path, "rt", newline="", encoding="utf-8") as source:
               reader = csv.DictReader(source)
@@ -78,15 +79,21 @@ jobs:
                   seen.add(key)
                   totals[date] += 1
                   source_dates.setdefault(date, set()).add(row["SOURCE_DATE"])
-                  if row["PREV_CLOSE"] and row["LAST_PRICE"]:
-                      matched[date] += 1
+                  if row["SERIES"].upper() in {"EQ", "BE"}:
+                      eligible[date] += 1
+                      if row["PREV_CLOSE"] and row["LAST_PRICE"]:
+                          matched[date] += 1
           for date in sorted(expected_dates):
               assert totals[date] > 3000, f"unexpectedly low count for {date}: {totals[date]}"
-              assert matched[date] > 0, f"no price rows matched bhavdata for {date}"
+              assert eligible[date] > 0, f"no EQ/BE rows found for {date}"
+              assert matched[date] > 0, f"no EQ/BE price rows matched bhavdata for {date}"
+              assert matched[date] / eligible[date] > 0.95, (
+                  f"EQ/BE price coverage too low for {date}: {matched[date]}/{eligible[date]}")
               assert len(source_dates[date]) == 1, f"mixed source dates for {date}: {source_dates[date]}"
               assert next(iter(source_dates[date])) < date, f"source date not prior to effective date: {date}"
-              print(f"{date}: {totals[date]} symbols, {matched[date]} price matches "
-                    f"({matched[date] / totals[date]:.1%}); sec_list {next(iter(source_dates[date]))}")
+              print(f"{date}: {totals[date]} total rows; {eligible[date]} EQ/BE rows; "
+                    f"{matched[date]} price matches ({matched[date] / eligible[date]:.1%} EQ/BE coverage); "
+                    f"sec_list {next(iter(source_dates[date]))}")
           PY
           echo "Historical archive smoke test passed."
 
