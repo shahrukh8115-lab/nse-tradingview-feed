@@ -165,6 +165,19 @@ public class NseClient implements AutoCloseable {
     }
 
     /**
+     * Downloads the exact-date full securities bhavdata CSV. It contains
+     * PREV_CLOSE and LAST_PRICE for the requested trading session.
+     */
+    public String downloadSecBhavDataExact(LocalDate forDate) throws IOException {
+        if (isWeekend(forDate)) return null;
+        String fileDate = forDate.format(FILE_DATE_FMT);
+        String url = "https://nsearchives.nseindia.com/products/content/sec_bhavdata_full_"
+                + fileDate + ".csv";
+        log.info("[NSE] Trying exact securities bhavdata: {}", url);
+        return getArchiveText(url);
+    }
+
+    /**
      * Downloads eq_band_changes_{ddmmyyyy}.csv — delta band changes.
      * NSE names this file with the NEXT trading day's date.
      * Tries: nextTradingDay(runDate) → runDate → prevTradingDay(runDate).
