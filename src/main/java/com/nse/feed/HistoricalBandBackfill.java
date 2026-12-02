@@ -22,7 +22,7 @@ import java.util.zip.GZIPOutputStream;
 public class HistoricalBandBackfill {
     private static final Logger log = LoggerFactory.getLogger(HistoricalBandBackfill.class);
     private static final String HEADER =
-            "DATE,SYMBOL,SERIES,BAND_PCT,BAND_LABEL,PREV_CLOSE,LAST_PRICE";
+            "DATE,SOURCE_DATE,SYMBOL,SERIES,BAND_PCT,BAND_LABEL,PREV_CLOSE,LAST_PRICE";
 
     private final NseClient client;
     private final Path historyDir;
@@ -52,37 +52,55 @@ public class HistoricalBandBackfill {
             Map<String, String> yearRows = null;
             int yearFound = 0;
 
-            for (LocalDate date = start; !date.isAfter(end); date = date.plusDays(1)) {
-                if (NseClient.isWeekend(date)) continue;
-                String csv = client.downloadSecListExact(date);
-                if (csv == null) {
+            for (LocalDate effectiveDate = start; !effectiveDate.isAfter(end);
+                 effectiveDate = effectiveDate.plusDays(1)) {
+                if (NseClient.isWeekend(effectiveDate)) continue;
+
+                // Bands in the dated sec_list are published after the close and apply
+                // from the next trading session. Find the immediately preceding file.
+                LocalDate sourceDate = null;
+                String secListCsv = null;
+                for (int back = 1; back <= 7; back++) {
+                    LocalDate candidate = effectiveDate.minusDays(back);
+                    if (NseClient.isWeekend(candidate)) continue;
+                    String candidateCsv = client.downloadSecListExact(candidate);
+                    if (candidateCsv != null) {
+                        sourceDate = candidate;
+                        secListCsv = candidateCsv;
+                        break;
+                    }
+                }
+                if (secListCsv == null) {
                     missing++;
+                    log.info("[History] No preceding sec_list found for effective date {}", effectiveDate);
                     continue;
                 }
-                List<PriceBandRecord> rows = parser.parseSecListCsv(csv);
+
+                String bhavCsv = client.downloadSecBhavDataExact(effectiveDate);
+                if (bhavCsv == null) {
+                    missing++;
+                    log.info("[History] No bhavdata for effective date {}; likely holiday/unavailable", effectiveDate);
+                    continue;
+                }
+                Map<String, String[]> prices = parseBhavData(bhavCsv, effectiveDate);
+                List<PriceBandRecord> rows = parser.parseSecListCsv(secListCsv);
                 if (rows.isEmpty()) {
-                    log.warn("[History] Empty/invalid sec_list for {}; not recording it.", date);
+                    log.warn("[History] Empty/invalid sec_list from {} for {}; not recording it.",
+                            sourceDate, effectiveDate);
                     missing++;
                     continue;
                 }
-                // Bhavdata is an independent source for previous close and last traded price.
-                // If it is missing or malformed, retain the band snapshot with blank price fields.
-                Map<String, String[]> prices = Collections.emptyMap();
-                try {
-                    String bhavCsv = client.downloadSecBhavDataExact(date);
-                    if (bhavCsv != null) prices = parseBhavData(bhavCsv);
-                } catch (IOException e) {
-                    log.warn("[History] Bhavdata unavailable for {}: {}", date, e.getMessage());
-                }
+
                 if (yearRows == null) yearRows = loadYear(year);
                 for (PriceBandRecord row : rows) {
-                    String key = date + "|" + row.getSymbol() + "|" + row.getSeries();
+                    String key = effectiveDate + "|" + row.getSymbol() + "|" + row.getSeries();
                     String[] price = prices.get(row.getSymbol() + "|" + row.getSeries());
-                    yearRows.put(key, toCsv(date, row, price));
+                    yearRows.put(key, toCsv(effectiveDate, sourceDate, row, price));
                 }
                 yearFound++;
                 found++;
-                log.info("[History] {}: {} symbols", date, rows.size());
+                log.info("[History] Effective {} (sec_list {}): {} symbols, {} price matches",
+                        effectiveDate, sourceDate, rows.size(), prices.size());
                 pause();
             }
 
@@ -104,7 +122,7 @@ public class HistoricalBandBackfill {
             String line;
             while ((line = reader.readLine()) != null) {
                 String[] cells = line.split(",", -1);
-                if (cells.length < 7) continue;
+                if (cells.length < 8) continue;
                 rows.put(cells[0] + "|" + cells[1] + "|" + cells[2], line);
             }
         } catch (IOException e) {
@@ -135,7 +153,7 @@ public class HistoricalBandBackfill {
         return historyDir.resolve("price_bands_" + year + ".csv.gz");
     }
 
-    private Map<String, String[]> parseBhavData(String csv) throws IOException {
+    private Map<String, String[]> parseBhavData(String csv, LocalDate expectedDate) throws IOException {
         Map<String, String[]> prices = new HashMap<>();
         try (com.opencsv.CSVReader reader =
                      new com.opencsv.CSVReader(new java.io.StringReader(csv))) {
@@ -145,13 +163,17 @@ public class HistoricalBandBackfill {
             int seriesIdx = findColumn(header, "SERIES");
             int prevCloseIdx = findColumn(header, "PREV_CLOSE");
             int lastPriceIdx = findColumn(header, "LAST_PRICE");
-            if (symbolIdx < 0 || prevCloseIdx < 0 || lastPriceIdx < 0) {
-                throw new IOException("Bhavdata missing SYMBOL/PREV_CLOSE/LAST_PRICE columns: "
+            int dateIdx = findColumn(header, "DATE1");
+            if (symbolIdx < 0 || prevCloseIdx < 0 || lastPriceIdx < 0 || dateIdx < 0) {
+                throw new IOException("Bhavdata missing DATE1/SYMBOL/PREV_CLOSE/LAST_PRICE columns: "
                         + String.join(",", header));
             }
             String[] row;
+            boolean dateVerified = false;
             while ((row = reader.readNext()) != null) {
-                if (row.length <= Math.max(symbolIdx, Math.max(prevCloseIdx, lastPriceIdx))) continue;
+                if (row.length <= Math.max(dateIdx, Math.max(symbolIdx, Math.max(prevCloseIdx, lastPriceIdx)))) continue;
+                if (!matchesDate(row[dateIdx], expectedDate)) continue;
+                dateVerified = true;
                 String symbol = row[symbolIdx].trim().toUpperCase();
                 String series = seriesIdx >= 0 && seriesIdx < row.length
                         ? row[seriesIdx].trim().toUpperCase() : "EQ";
@@ -160,10 +182,24 @@ public class HistoricalBandBackfill {
                 String lastPrice = cleanPrice(row[lastPriceIdx]);
                 prices.put(symbol + "|" + series, new String[]{prevClose, lastPrice});
             }
+            if (!dateVerified) {
+                throw new IOException("Bhavdata DATE1 did not match requested session " + expectedDate);
+            }
         } catch (com.opencsv.exceptions.CsvValidationException e) {
             throw new IOException("Bhavdata CSV parse error", e);
         }
         return prices;
+    }
+
+    private boolean matchesDate(String raw, LocalDate expected) {
+        if (raw == null) return false;
+        try {
+            return LocalDate.parse(raw.trim(),
+                    java.time.format.DateTimeFormatter.ofPattern("dd-MMM-yyyy",
+                            java.util.Locale.ENGLISH)).equals(expected);
+        } catch (java.time.format.DateTimeParseException e) {
+            return false;
+        }
     }
 
     private int findColumn(String[] header, String name) {
@@ -184,12 +220,13 @@ public class HistoricalBandBackfill {
         }
     }
 
-    private String toCsv(LocalDate date, PriceBandRecord row, String[] price) {
+    private String toCsv(LocalDate effectiveDate, LocalDate sourceDate,
+                          PriceBandRecord row, String[] price) {
         String prevClose = price == null ? "" : price[0];
         String lastPrice = price == null ? "" : price[1];
-        return date + "," + safe(row.getSymbol()) + "," + safe(row.getSeries()) + ","
-                + row.getBandPct() + "," + safe(row.getBandLabel()) + ","
-                + prevClose + "," + lastPrice;
+        return effectiveDate + "," + sourceDate + "," + safe(row.getSymbol()) + ","
+                + safe(row.getSeries()) + "," + row.getBandPct() + ","
+                + safe(row.getBandLabel()) + "," + prevClose + "," + lastPrice;
     }
 
     private String safe(String value) {
