@@ -90,7 +90,7 @@ public class DataMerger {
                 if (!asmMap.containsKey(sym) && !deltaMap.containsKey(sym)) {
                     log.info("[Merge] ASM REMOVED: {} → code 0", sym);
                     merged.add(MergedRecord.of(
-                            today, sym, "EQ", 0, 0, 0, 0, "No Band",
+                            today, sym, "EQ", 0, 0, 0, -1, "KEEP_EXISTING",
                             AsmStageCode.NONE, "NONE", ""));
                 }
             }
@@ -117,7 +117,7 @@ public class DataMerger {
     private MergedRecord asmOnlyRecord(LocalDate date, AsmRecord asm) {
         return MergedRecord.of(
                 date, asm.symbol(), "EQ",
-                0, 0, 0, 0, "No Band",
+                0, 0, 0, -1, "KEEP_EXISTING",
                 asm.stageCode(), asm.type(), asm.stage());
     }
 }
