@@ -20,8 +20,8 @@ import java.util.TreeMap;
  * <pre>
  *   SYMBOL  → UDF ticker symbol
  *   open    → BAND_PCT         (e.g. 5.0 / 10.0 / 20.0 / 0 = no band)
- *   high    → LOWER_BAND       (absolute ₹ lower circuit price)
- *   low     → UPPER_BAND       (absolute ₹ upper circuit price)
+ *   high    → UPPER_BAND       (absolute ₹ upper circuit price)
+ *   low     → LOWER_BAND       (absolute ₹ lower circuit price)
  *   close   → ASM_CODE         (0=none, 11=STASM-I … 30=GSM)
  *   volume  → LAST_PRICE       (last traded price from ETL)
  * </pre>
@@ -48,7 +48,7 @@ public class OhlcExportWriter {
      * <pre>
      *   symbol, open, high, low, close, volume
      *   ↓
-     *   symbol, BAND_PCT, LOWER_BAND, UPPER_BAND, ASM_CODE, LAST_PRICE
+     *   symbol, BAND_PCT, UPPER_BAND, LOWER_BAND, ASM_CODE, LAST_PRICE
      * </pre>
      */
     private static final String HEADER =
@@ -140,8 +140,8 @@ public class OhlcExportWriter {
         return String.join(",",
                 r.symbol(),                           // symbol
                 fmt(r.bandPct()),                    // open  = BAND_PCT
-                fmt(r.lowerBand()),                  // high  = LOWER_BAND
-                fmt(r.upperBand()),                  // low   = UPPER_BAND
+                fmt(r.upperBand()),                  // high  = UPPER_BAND
+                fmt(r.lowerBand()),                  // low   = LOWER_BAND
                 String.valueOf(r.asmCode().code),    // close = ASM_CODE
                 fmt(r.lastPrice()));                 // volume= LAST_PRICE
     }
