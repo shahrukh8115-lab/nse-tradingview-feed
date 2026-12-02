@@ -159,6 +159,29 @@ jobs:
           echo "Running ETL with selected mode."
           java -jar target/nse-feed-1.0.0.jar $ARGS
 
+      - name: Update historical circuit archive for the latest sessions
+        if: github.event_name != 'push'
+        env:
+          TZ: Asia/Kolkata
+          INPUT_TRADE_DATE: ${{ github.event.inputs.trade_date }}
+          INPUT_BACKFILL_FROM: ${{ github.event.inputs.backfill_from }}
+          INPUT_BACKFILL_TO: ${{ github.event.inputs.backfill_to }}
+        run: |
+          # Explicit backfill was already executed by the main ETL command.
+          if [ -n "$INPUT_BACKFILL_FROM" ] || [ -n "$INPUT_BACKFILL_TO" ]; then
+            echo "Explicit historical backfill requested; skipping the daily archive step."
+            exit 0
+          fi
+          END_DATE="$INPUT_TRADE_DATE"
+          if [ -z "$END_DATE" ]; then
+            END_DATE="$(date +'%Y-%m-%d')"
+          fi
+          # Recheck a rolling 7-day window so delayed NSE bhavdata files and
+          # the first trading session after a holiday/weekend are picked up.
+          START_DATE="$(date -d "$END_DATE - 7 days" +'%Y-%m-%d')"
+          echo "Updating historical circuit archive from $START_DATE through $END_DATE."
+          java -jar target/nse-feed-1.0.0.jar --backfill-from "$START_DATE" --backfill-to "$END_DATE"
+
       - name: Commit data files
         if: github.event_name != 'push'
         run: |
