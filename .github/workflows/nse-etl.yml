@@ -57,6 +57,30 @@ jobs:
           java -jar target/nse-feed-1.0.0.jar --backfill-from 2026-12-01 --backfill-to 2026-12-01
           test -s data/history/price_bands_2026.csv.gz
           gzip -t data/history/price_bands_2026.csv.gz
+          python3 - <<'PY'
+          import csv, gzip
+          path = "data/history/price_bands_2026.csv.gz"
+          expected_date = "2026-12-01"
+          seen = set()
+          total = matched = 0
+          with gzip.open(path, "rt", newline="", encoding="utf-8") as source:
+              reader = csv.DictReader(source)
+              expected_header = ["DATE", "SOURCE_DATE", "SYMBOL", "SERIES",
+                                 "BAND_PCT", "BAND_LABEL", "PREV_CLOSE", "LAST_PRICE"]
+              assert reader.fieldnames == expected_header, reader.fieldnames
+              for row in reader:
+                  assert row["DATE"] == expected_date, row["DATE"]
+                  key = (row["DATE"], row["SYMBOL"], row["SERIES"])
+                  assert key not in seen, "duplicate key: " + repr(key)
+                  seen.add(key)
+                  total += 1
+                  if row["PREV_CLOSE"] and row["LAST_PRICE"]:
+                      matched += 1
+          assert total > 3000, f"unexpectedly low symbol count: {total}"
+          assert matched > 0, "no price rows matched bhavdata"
+          print(f"Validated {total} unique symbols; {matched} have bhavdata prices "
+                f"({matched / total:.1%} coverage).")
+          PY
           echo "Historical archive smoke test passed."
 
       - name: Run ETL
