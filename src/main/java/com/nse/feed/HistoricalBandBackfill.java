@@ -67,7 +67,7 @@ public class HistoricalBandBackfill {
                 }
                 // Bhavdata is an independent source for previous close and last traded price.
                 // If it is missing or malformed, retain the band snapshot with blank price fields.
-                Map<String, double[]> prices = Collections.emptyMap();
+                Map<String, String[]> prices = Collections.emptyMap();
                 try {
                     String bhavCsv = client.downloadSecBhavDataExact(date);
                     if (bhavCsv != null) prices = parseBhavData(bhavCsv);
@@ -77,7 +77,7 @@ public class HistoricalBandBackfill {
                 if (yearRows == null) yearRows = loadYear(year);
                 for (PriceBandRecord row : rows) {
                     String key = date + "|" + row.getSymbol() + "|" + row.getSeries();
-                    double[] price = prices.get(row.getSymbol());
+                    String[] price = prices.get(row.getSymbol() + "|" + row.getSeries());
                     yearRows.put(key, toCsv(date, row, price));
                 }
                 yearFound++;
@@ -135,8 +135,8 @@ public class HistoricalBandBackfill {
         return historyDir.resolve("price_bands_" + year + ".csv.gz");
     }
 
-    private Map<String, double[]> parseBhavData(String csv) throws IOException {
-        Map<String, double[]> prices = new HashMap<>();
+    private Map<String, String[]> parseBhavData(String csv) throws IOException {
+        Map<String, String[]> prices = new HashMap<>();
         try (com.opencsv.CSVReader reader =
                      new com.opencsv.CSVReader(new java.io.StringReader(csv))) {
             String[] header = reader.readNext();
@@ -156,9 +156,9 @@ public class HistoricalBandBackfill {
                 String series = seriesIdx >= 0 && seriesIdx < row.length
                         ? row[seriesIdx].trim().toUpperCase() : "EQ";
                 if (symbol.isEmpty() || (!series.equals("EQ") && !series.equals("BE"))) continue;
-                double prevClose = parseNumber(row[prevCloseIdx]);
-                double lastPrice = parseNumber(row[lastPriceIdx]);
-                prices.put(symbol, new double[]{prevClose, lastPrice});
+                String prevClose = cleanPrice(row[prevCloseIdx]);
+                String lastPrice = cleanPrice(row[lastPriceIdx]);
+                prices.put(symbol + "|" + series, new String[]{prevClose, lastPrice});
             }
         } catch (com.opencsv.exceptions.CsvValidationException e) {
             throw new IOException("Bhavdata CSV parse error", e);
@@ -173,15 +173,20 @@ public class HistoricalBandBackfill {
         return -1;
     }
 
-    private double parseNumber(String raw) {
-        if (raw == null || raw.isBlank() || raw.trim().equals("-")) return 0.0;
-        try { return Double.parseDouble(raw.trim().replace(",", "")); }
-        catch (NumberFormatException e) { return 0.0; }
+    private String cleanPrice(String raw) {
+        if (raw == null || raw.isBlank() || raw.trim().equals("-")) return "";
+        String value = raw.trim().replace(",", "");
+        try {
+            double parsed = Double.parseDouble(value);
+            return Double.isFinite(parsed) && parsed >= 0 ? value : "";
+        } catch (NumberFormatException e) {
+            return "";
+        }
     }
 
-    private String toCsv(LocalDate date, PriceBandRecord row, double[] price) {
-        double prevClose = price == null ? 0.0 : price[0];
-        double lastPrice = price == null ? 0.0 : price[1];
+    private String toCsv(LocalDate date, PriceBandRecord row, String[] price) {
+        String prevClose = price == null ? "" : price[0];
+        String lastPrice = price == null ? "" : price[1];
         return date + "," + safe(row.getSymbol()) + "," + safe(row.getSeries()) + ","
                 + row.getBandPct() + "," + safe(row.getBandLabel()) + ","
                 + prevClose + "," + lastPrice;
