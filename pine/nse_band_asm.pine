@@ -22,7 +22,7 @@
 //   2. Set UDF_SERVER_URL env var on your server, e.g. http://localhost:8080
 //   3. In TradingView: add your UDF server as a custom data source
 //   4. In this indicator: enter the UDF symbol in "UDF Symbol" input,
-//        e.g. NSE_META:RELIANCE   (prefix:SYMBOL exactly as your server serves)
+//        e.g. NSEBAND:RELIANCE   (prefix:SYMBOL exactly as your server serves)
 //   5. All OHLC fields are decoded automatically — no manual inputs needed.
 //
 // SETUP (manual/webhook fallback):
@@ -47,11 +47,11 @@ string G_DISPLAY = "Display"
 string G_COLOURS = "Colours"
 
 // ── UDF symbol input ──────────────────────────────────────────────────────────
-// Enter the UDF symbol exactly as your server serves it, e.g. NSE_META:RELIANCE
+// Enter the UDF symbol exactly as your server serves it, e.g. NSEBAND:RELIANCE
 // Leave blank to use the manual override inputs below.
 string i_udf_symbol = input.string("",
                         title   = "UDF Symbol",
-                        tooltip = "e.g. NSE_META:RELIANCE  —  prefix:SYMBOL as served by your UDF server.\n" +
+                        tooltip = "e.g. NSEBAND:RELIANCE  —  prefix:SYMBOL as served by your UDF server.\n" +
                                   "Leave blank to use the manual Data Override inputs.",
                         group   = G_UDF)
 
