@@ -7,6 +7,8 @@ on:
     paths:
       - 'src/**'
       - 'udf-server/**'
+      - 'pine/**'
+      - 'pinescript/**'
       - 'render.yaml'
       - 'pom.xml'
       - '.github/workflows/nse-etl.yml'
@@ -99,13 +101,6 @@ jobs:
                       eligible[date] += 1
                       if row["PREV_CLOSE"] and row["LAST_PRICE"]:
                           matched[date] += 1
-                      status = row["BAND_PRICE_STATUS"]
-                      assert status in {"ESTIMATED", "OFFICIAL", "PARTIAL_OFFICIAL_DATA",
-                                        "NO_BAND_OR_UNAVAILABLE", "UNAVAILABLE"}, status
-                      if status == "ESTIMATED":
-                          assert row["LOWER_BAND_EST"] and row["UPPER_BAND_EST"], row
-                      else:
-                          assert not row["LOWER_BAND_EST"] and not row["UPPER_BAND_EST"], row
                       status = row["BAND_PRICE_STATUS"]
                       assert status in {"ESTIMATED", "OFFICIAL", "PARTIAL_OFFICIAL_DATA",
                                         "NO_BAND_OR_UNAVAILABLE", "UNAVAILABLE"}, status
