@@ -113,7 +113,10 @@ public class OhlcExportWriter {
                 StandardOpenOption.CREATE, StandardOpenOption.TRUNCATE_EXISTING)) {
             bw.write(HEADER);
             bw.newLine();
-            for (String[] row : rows.values()) bw.write(String.join(",", row) + "\\n");
+            for (String[] row : rows.values()) {
+                bw.write(String.join(",", row));
+                bw.newLine();
+            }
         }
         Files.move(tmp, output, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
         log.info("[OhlcExportWriter] {} records upserted; {} total symbols → {}",
