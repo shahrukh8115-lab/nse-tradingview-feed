@@ -19,11 +19,11 @@ class UdfServerTest(unittest.TestCase):
         udf.DATA_DIR = Path(self.tmp.name)
         archive = udf.DATA_DIR / "price_bands_2026.csv.gz"
         with gzip.open(archive, "wt", encoding="utf-8", newline="") as f:
-            f.write("DATE,SOURCE_DATE,SYMBOL,SERIES,BAND_PCT,BAND_LABEL,PREV_CLOSE,LAST_PRICE,LOWER_BAND_EST,UPPER_BAND_EST,BAND_PRICE_STATUS\n")
-            f.write("2026-11-30,2026-11-27,RELIANCE,EQ,5,5%,1450,1470,1377.50,1522.50,ESTIMATED\n")
-            f.write("2026-12-01,2026-11-30,RELIANCE,EQ,10,10%,1470,1490,1323.00,1617.00,ESTIMATED\n")
-            f.write("2026-12-01,2026-11-30,RELIANCE,BE,20,20%,1470,1490,1176.00,1764.00,ESTIMATED\n")
-            f.write("2026-12-01,2026-11-30,TCS,EQ,5,5%,3000,3020,,,UNAVAILABLE\n")
+            f.write("DATE,SOURCE_DATE,SYMBOL,SERIES,BAND_PCT,BAND_LABEL,PREV_CLOSE,LAST_PRICE,OFFICIAL_LOWER_BAND,OFFICIAL_UPPER_BAND,LOWER_BAND_EST,UPPER_BAND_EST,BAND_PRICE_STATUS\n")
+            f.write("2026-11-30,2026-11-27,RELIANCE,EQ,5,5%,1450,1470,,,1377.50,1522.50,ESTIMATED\n")
+            f.write("2026-12-01,2026-11-30,RELIANCE,EQ,10,10%,1470,1490,,,1323.00,1617.00,ESTIMATED\n")
+            f.write("2026-12-01,2026-11-30,RELIANCE,BE,20,20%,1470,1490,,,1176.00,1764.00,ESTIMATED\n")
+            f.write("2026-12-01,2026-11-30,TCS,EQ,5,5%,3000,3020,2850,3150,,,OFFICIAL\n")
         self.server = udf.ThreadingHTTPServer(("127.0.0.1", 0), udf.Handler)
         self.thread = threading.Thread(target=self.server.serve_forever, daemon=True)
         self.thread.start()
@@ -64,6 +64,21 @@ class UdfServerTest(unittest.TestCase):
         self.assertEqual(result["h"], [0.0])
         self.assertEqual(result["l"], [0.0])
         self.assertEqual(result["c"], [0])                 # 0 = unavailable
+
+    def test_official_prices_take_precedence_and_require_a_pair(self):
+        start = int(time.mktime(time.strptime("2026-11-29", "%Y-%m-%d")))
+        end = int(time.mktime(time.strptime("2026-12-02", "%Y-%m-%d")))
+        official = self.get(f"/history?symbol=NSEBAND:TCS&resolution=1D&from={start}&to={end}")
+        self.assertEqual(official["s"], "ok")
+        self.assertEqual(official["h"], [3150.0])
+        self.assertEqual(official["l"], [2850.0])
+        self.assertEqual(official["c"], [2])  # 2 = OFFICIAL
+
+        partial = self.get(f"/history?symbol=NSEBAND:INFY&resolution=1D&from={start}&to={end}")
+        self.assertEqual(partial["s"], "ok")
+        self.assertEqual(partial["h"], [0.0])
+        self.assertEqual(partial["l"], [0.0])
+        self.assertEqual(partial["c"], [0])  # incomplete official pair is unavailable
 
     def test_no_history_response(self):
         result = self.get("/history?symbol=NSEBAND:UNKNOWN&resolution=1D&from=0&to=9999999999")
