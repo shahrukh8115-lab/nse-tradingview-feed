@@ -152,6 +152,19 @@ public class NseClient implements AutoCloseable {
     }
 
     /**
+     * Downloads the exact dated sec_list file without falling back to an earlier
+     * trading day. Historical backfills must never silently substitute another date.
+     *
+     * @return CSV text for exactly forDate, or null when NSE has no file for it
+     */
+    public String downloadSecListExact(LocalDate forDate) throws IOException {
+        if (isWeekend(forDate)) return null;
+        String url = ARCHIVE_BASE + "sec_list_" + forDate.format(FILE_DATE_FMT) + ".csv";
+        log.info("[NSE] Trying exact historical sec_list: {}", url);
+        return getArchiveText(url);
+    }
+
+    /**
      * Downloads eq_band_changes_{ddmmyyyy}.csv — delta band changes.
      * NSE names this file with the NEXT trading day's date.
      * Tries: nextTradingDay(runDate) → runDate → prevTradingDay(runDate).
