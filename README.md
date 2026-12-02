@@ -108,8 +108,8 @@ date,open,high,low,close,volume
 |---|---|---|
 | `date` | Trade date | 2026-05-17 |
 | `open` | Previous close (0 if from delta/circuit) | 245.30 |
-| `high` | Upper circuit level (0 if no static band) | 0 |
-| `low` | Lower circuit level (0 if no static band) | 0 |
+| `high` | Upper circuit level (0 until populated from a verified source) | 0 |
+| `low` | Lower circuit level (0 until populated from a verified source) | 0 |
 | `close` | Band % (5 / 10 / 20 / 0 = no band) | 5 |
 | `volume` | ASM stage code (see below) | 13 |
 
