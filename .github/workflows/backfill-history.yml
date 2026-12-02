@@ -73,7 +73,9 @@ jobs:
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
+          git fetch origin "$GITHUB_REF_NAME"
+          git reset --mixed "origin/$GITHUB_REF_NAME"
           git add data/history/
           git diff --cached --quiet && { echo "No archive changes to commit."; exit 0; }
           git commit -m "data: add 2026 historical NSE price-band archive"
-          git push origin HEAD:feature/historical-circuit-data
+          git push origin "HEAD:$GITHUB_REF_NAME"
