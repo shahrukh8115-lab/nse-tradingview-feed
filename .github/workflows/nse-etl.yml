@@ -51,6 +51,7 @@ jobs:
         run: mvn -q clean package -DskipTests
 
       - name: Run ETL
+        if: github.event_name != 'push'
         env:
           TZ: Asia/Kolkata
           INPUT_TRADE_DATE: ${{ github.event.inputs.trade_date }}
@@ -81,6 +82,7 @@ jobs:
           java -jar target/nse-feed-1.0.0.jar $ARGS
 
       - name: Commit data files
+        if: github.event_name != 'push'
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
