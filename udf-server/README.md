@@ -47,7 +47,7 @@ deployment. This repository does not deploy or host the service.
 | `close` | Provenance code: 0 unavailable, 1 estimated, 2 official |
 | `volume` | Last traded price from bhavdata |
 
-The Pine companion indicator decodes these fields and displays `ESTIMATED`, `OFFICIAL`, or `Unavailable`. A future official source can populate the same fields without changing the distinction.
+The companion Pine code documents the expected field mapping, but standard TradingView Pine Script cannot connect directly to an arbitrary self-hosted UDF URL. This service is consumable by a custom TradingView Charting Library integration. A normal TradingView website/Pine deployment needs a TradingView-supported symbol source (for example, an approved Pine Seeds data source) rather than this UDF URL.
 
 ## UDF endpoints
 
