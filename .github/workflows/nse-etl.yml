@@ -50,6 +50,9 @@ jobs:
       - name: Build JAR
         run: mvn -q clean package -DskipTests
 
+      - name: UDF server protocol tests
+        run: python3 -m unittest discover -s udf-server -p 'test_*.py' -v
+
       - name: Historical archive smoke test (four sessions + idempotency)
         if: github.event_name == 'push'
         run: |
