@@ -21,6 +21,14 @@ on:
         description: 'Force cold-start full extract?'
         required: false
         default: 'false'
+      backfill_from:
+        description: 'Historical backfill start date (YYYY-MM-DD). Leave blank for normal EOD run.'
+        required: false
+        default: ''
+      backfill_to:
+        description: 'Historical backfill end date (YYYY-MM-DD). Required with backfill_from.'
+        required: false
+        default: ''
 
 jobs:
   run-etl:
@@ -52,6 +60,13 @@ jobs:
           fi
           if [ -n "${{ github.event.inputs.trade_date }}" ]; then
             ARGS="$ARGS --date ${{ github.event.inputs.trade_date }}"
+          fi
+          if [ -n "${{ github.event.inputs.backfill_from }}" ] || [ -n "${{ github.event.inputs.backfill_to }}" ]; then
+            if [ -z "${{ github.event.inputs.backfill_from }}" ] || [ -z "${{ github.event.inputs.backfill_to }}" ]; then
+              echo "Both backfill_from and backfill_to are required."
+              exit 1
+            fi
+            ARGS="--backfill-from ${{ github.event.inputs.backfill_from }} --backfill-to ${{ github.event.inputs.backfill_to }}"
           fi
           echo "Running: java -jar target/nse-feed-1.0.0.jar $ARGS"
           java -jar target/nse-feed-1.0.0.jar $ARGS
