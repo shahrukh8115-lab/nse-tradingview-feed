@@ -65,9 +65,13 @@ public class HistoricalBandBackfill {
                     if (NseClient.isWeekend(candidate)) continue;
                     String candidateCsv = client.downloadSecListExact(candidate);
                     if (candidateCsv != null) {
-                        sourceDate = candidate;
-                        secListCsv = candidateCsv;
-                        break;
+                        List<PriceBandRecord> candidateRows = parser.parseSecListCsv(candidateCsv);
+                        if (!candidateRows.isEmpty()) {
+                            sourceDate = candidate;
+                            secListCsv = candidateCsv;
+                            break;
+                        }
+                        log.warn("[History] Ignoring empty/invalid sec_list archive for {}", candidate);
                     }
                 }
                 if (secListCsv == null) {
