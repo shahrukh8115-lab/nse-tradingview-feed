@@ -53,33 +53,40 @@ jobs:
       - name: Historical archive smoke test (one session)
         if: github.event_name == 'push'
         run: |
-          echo "Validating effective session 2026-12-01 using the prior NSE sec_list and exact-date bhavdata."
-          java -jar target/nse-feed-1.0.0.jar --backfill-from 2026-12-01 --backfill-to 2026-12-01
+          echo "Validating effective session 2026-11-30 using the prior NSE sec_list and exact-date bhavdata."
+          java -jar target/nse-feed-1.0.0.jar --backfill-from 2026-11-30 --backfill-to 2026-12-01
           test -s data/history/price_bands_2026.csv.gz
           gzip -t data/history/price_bands_2026.csv.gz
           python3 - <<'PY'
           import csv, gzip
           path = "data/history/price_bands_2026.csv.gz"
-          expected_date = "2026-12-01"
+          expected_dates = {"2026-11-30", "2026-12-01"}
           seen = set()
-          total = matched = 0
+          totals = {date: 0 for date in expected_dates}
+          matched = {date: 0 for date in expected_dates}
+          source_dates = {}
           with gzip.open(path, "rt", newline="", encoding="utf-8") as source:
               reader = csv.DictReader(source)
               expected_header = ["DATE", "SOURCE_DATE", "SYMBOL", "SERIES",
                                  "BAND_PCT", "BAND_LABEL", "PREV_CLOSE", "LAST_PRICE"]
               assert reader.fieldnames == expected_header, reader.fieldnames
               for row in reader:
-                  assert row["DATE"] == expected_date, row["DATE"]
-                  key = (row["DATE"], row["SYMBOL"], row["SERIES"])
+                  date = row["DATE"]
+                  assert date in expected_dates, date
+                  key = (date, row["SYMBOL"], row["SERIES"])
                   assert key not in seen, "duplicate key: " + repr(key)
                   seen.add(key)
-                  total += 1
+                  totals[date] += 1
+                  source_dates.setdefault(date, set()).add(row["SOURCE_DATE"])
                   if row["PREV_CLOSE"] and row["LAST_PRICE"]:
-                      matched += 1
-          assert total > 3000, f"unexpectedly low symbol count: {total}"
-          assert matched > 0, "no price rows matched bhavdata"
-          print(f"Validated {total} unique symbols; {matched} have bhavdata prices "
-                f"({matched / total:.1%} coverage).")
+                      matched[date] += 1
+          for date in sorted(expected_dates):
+              assert totals[date] > 3000, f"unexpectedly low count for {date}: {totals[date]}"
+              assert matched[date] > 0, f"no price rows matched bhavdata for {date}"
+              assert len(source_dates[date]) == 1, f"mixed source dates for {date}: {source_dates[date]}"
+              assert next(iter(source_dates[date])) < date, f"source date not prior to effective date: {date}"
+              print(f"{date}: {totals[date]} symbols, {matched[date]} price matches "
+                    f"({matched[date] / totals[date]:.1%}); sec_list {next(iter(source_dates[date]))}")
           PY
           echo "Historical archive smoke test passed."
 
