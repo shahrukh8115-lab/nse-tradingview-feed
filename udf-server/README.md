@@ -52,3 +52,26 @@ deployment. This repository does not deploy or host the service.
 
 The feed is end-of-day only. It is not a broker execution feed and must not be
 used as a source of rupee circuit limits.
+
+## One-click Render setup
+
+The repository includes a `render.yaml` Blueprint for a free Docker web
+service. Before creating it, first run the GitHub Actions workflow manually
+with a historical range (both backfill dates are required) so that
+`data/history/price_bands_YYYY.csv.gz` is committed to this branch.
+
+Then:
+1. Open https://render.com/ and sign in.
+2. Choose **New → Blueprint** and connect
+   `shahrukh8115-lab/nse-tradingview-feed`.
+3. Select branch `feature/historical-circuit-data` and approve the
+   `render.yaml` service named `nse-band-udf`.
+4. Wait for the Docker build and deployment. Render will show the public
+   HTTPS service URL.
+5. Verify `/health`, `/config`, and
+   `/search?query=REL&limit=5` on that URL before configuring TradingView.
+
+The Blueprint is deployment configuration, not a deployed service. Creating
+the Render service requires the repository owner's Render login and explicit
+GitHub authorization; this workspace has no Render account credentials and
+cannot complete that account authorization on the owner's behalf.
