@@ -78,7 +78,9 @@ public class Main {
         log.info("Day of week: {}", tradeDate.getDayOfWeek());
         log.info("Force-full : {}", forceFull);
 
-        if (NseClient.isWeekend(tradeDate) && !forceFull) {
+        boolean backfillRequested = argList.contains("--backfill-from")
+                || argList.contains("--backfill-to");
+        if (NseClient.isWeekend(tradeDate) && !forceFull && !backfillRequested) {
             log.info("Weekend — NSE closed. Exiting.");
             return;
         }
