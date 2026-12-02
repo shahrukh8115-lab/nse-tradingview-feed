@@ -53,7 +53,7 @@ jobs:
       - name: Historical archive smoke test (four sessions + idempotency)
         if: github.event_name == 'push'
         run: |
-          echo "Validating two effective sessions using each prior NSE sec_list and exact-date bhavdata."
+          echo "Validating four effective sessions across a weekend using each prior NSE sec_list and exact-date bhavdata."
           java -jar target/nse-feed-1.0.0.jar --backfill-from 2026-11-26 --backfill-to 2026-12-01
           test -s data/history/price_bands_2026.csv.gz
           gzip -t data/history/price_bands_2026.csv.gz
