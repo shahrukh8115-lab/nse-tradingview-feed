@@ -277,6 +277,10 @@ application. It does **not** add a symbol to the standard TradingView website,
 and ordinary Pine Script cannot call an arbitrary UDF URL using
 `request.security()`. A standard TradingView/Pine deployment requires a
 TradingView-supported symbol data source (for example, an approved Pine Seeds
-feed). The daily current-snapshot ETL is also not yet wired into the historical
-UDF archive, so the service should be treated as historical/end-of-day data
-until that path and the live endpoint are independently verified.
+feed). The UDF server does not consume `nse_udf_ohlc.csv`; instead, the EOD workflow
+refreshes a rolling seven-day window in the historical archive and commits
+that archive for Render to redeploy. On this feature branch, EOD refreshes can
+be run manually; unattended GitHub scheduling is not active until the workflow
+is on the default `main` branch or an external scheduler is configured. The
+UDF service is therefore end-of-day, not intraday. Its public endpoint health
+still needs independent verification.
