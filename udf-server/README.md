@@ -61,9 +61,9 @@ The companion Pine code documents the expected field mapping, but standard Tradi
 The feed is end-of-day only. It is not a broker execution feed and must not be
 used as a source of rupee circuit limits.
 
-## Live deployment
+## Render deployment configuration
 
-The service is deployed on Render from `feature/historical-circuit-data`:
+The repository contains a Render Blueprint for `feature/historical-circuit-data`. The following is the configured service URL; live availability and current deployment health have not been verified from this workflow:
 
 - Base URL: https://nse-band-udf-q1lr.onrender.com
 - Health: https://nse-band-udf-q1lr.onrender.com/health
