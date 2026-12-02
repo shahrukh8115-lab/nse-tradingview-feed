@@ -7,6 +7,13 @@ name: NSE EOD Feed ETL
 #   - 15-min buffer built in
 # Saturday run removed — NSE does not publish data on Saturdays
 on:
+  push:
+    branches:
+      - feature/historical-circuit-data
+    paths:
+      - 'src/**'
+      - 'pom.xml'
+      - '.github/workflows/nse-etl.yml'
   schedule:
     - cron: '15 11 * * 1-5'  # Mon-Fri 11:15 UTC = 4:45 PM IST
 
