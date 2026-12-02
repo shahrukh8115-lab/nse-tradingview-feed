@@ -9,8 +9,8 @@
 //
 // OHLC FIELD MAPPING (when UDF mode is enabled):
 //   open   → BAND_PCT      (e.g. 5 / 10 / 20 / 0 = no band)
-//   high   → LOWER_BAND    (absolute ₹ lower circuit price)
-//   low    → UPPER_BAND    (absolute ₹ upper circuit price)
+//   high   → UPPER_BAND    (absolute ₹ lower circuit price)
+//   low    → LOWER_BAND    (absolute ₹ upper circuit price)
 //   close  → ASM_CODE      (0=none  11=STASM-I … 30=GSM)
 //   volume → LAST_PRICE    (last traded price from ETL)
 //
@@ -62,8 +62,8 @@ bool   udf_mode = i_udf_symbol != ""
 
 // Decode the 5 packed OHLC fields from the UDF feed symbol.
 // open   → BAND_PCT
-// high   → LOWER_BAND
-// low    → UPPER_BAND
+// high   → UPPER_BAND
+// low    → LOWER_BAND
 // close  → ASM_CODE  (integer stored as float; cast to int below)
 // volume → LAST_PRICE
 [udf_band_pct, udf_lower_band, udf_upper_band, udf_asm_code_f, udf_last_price] =
@@ -96,6 +96,7 @@ int    i_asm_code   = input.int(0,       "ASM Code",
 
 // ── Resolved values — UDF takes precedence over manual inputs ─────────────────
 float  r_band_pct   = udf_mode and not na(udf_band_pct)  ? udf_band_pct               : i_band_pct
+// UDF OHLC convention: high = upper circuit; low = lower circuit.
 float  r_lower_band = udf_mode and not na(udf_lower_band) ? udf_lower_band             : 0.0
 float  r_upper_band = udf_mode and not na(udf_upper_band) ? udf_upper_band             : 0.0
 int    r_asm_code   = udf_mode and not na(udf_asm_code_f) ? int(udf_asm_code_f)        : i_asm_code
