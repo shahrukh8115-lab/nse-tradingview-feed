@@ -9,8 +9,8 @@
 //
 // OHLC FIELD MAPPING (when UDF mode is enabled):
 //   open   → BAND_PCT      (e.g. 5 / 10 / 20 / 0 = no band)
-//   high   → UPPER_BAND    (absolute ₹ lower circuit price)
-//   low    → LOWER_BAND    (absolute ₹ upper circuit price)
+//   high   → UPPER_BAND    (absolute ₹ upper circuit price)
+//   low    → LOWER_BAND    (absolute ₹ lower circuit price)
 //   close  → ASM_CODE      (0=none  11=STASM-I … 30=GSM)
 //   volume → LAST_PRICE    (last traded price from ETL)
 //
@@ -66,7 +66,7 @@ bool   udf_mode = i_udf_symbol != ""
 // low    → LOWER_BAND
 // close  → ASM_CODE  (integer stored as float; cast to int below)
 // volume → LAST_PRICE
-[udf_band_pct, udf_lower_band, udf_upper_band, udf_asm_code_f, udf_last_price] =
+[udf_band_pct, udf_upper_band, udf_lower_band, udf_price_status_f, udf_last_price] =
     request.security(
         udf_mode ? i_udf_symbol : syminfo.tickerid,
         timeframe.period,
@@ -99,6 +99,8 @@ float  r_band_pct   = udf_mode and not na(udf_band_pct)  ? udf_band_pct         
 // UDF OHLC convention: high = upper circuit; low = lower circuit.
 float  r_lower_band = udf_mode and not na(udf_lower_band) ? udf_lower_band             : 0.0
 float  r_upper_band = udf_mode and not na(udf_upper_band) ? udf_upper_band             : 0.0
+// close/status code: 0 = unavailable, 1 = estimated, 2 = official.
+int    r_price_status = udf_mode and not na(udf_price_status_f) ? int(udf_price_status_f) : 0
 int    r_asm_code   = udf_mode and not na(udf_asm_code_f) ? int(udf_asm_code_f)        : i_asm_code
 float  r_last_price = udf_mode and not na(udf_last_price) ? udf_last_price             : 0.0
 
@@ -175,7 +177,8 @@ if barstate.islast
              tooltip   = sym + "  |  Band: " + band_disp
                        + (in_asm ? "  |  ASM: " + asm_disp : "")
                        + (udf_mode ? "  |  Lower: " + str.tostring(r_lower_band, "#.##")
-                                   + "  Upper: "    + str.tostring(r_upper_band, "#.##") : ""))
+                                   + "  Upper: "    + str.tostring(r_upper_band, "#.##")
+                                   + "  Status: " + (r_price_status == 1 ? "ESTIMATED" : r_price_status == 2 ? "OFFICIAL" : "Unavailable") : ""))
 
     if i_show_asm and in_asm
         label.delete(lbl_asm)
@@ -191,7 +194,7 @@ if barstate.islast
 
 // ── Info table — bottom right ─────────────────────────────────────────────────
 var table tbl = table.new(
-     position.bottom_right, 2, 8,
+     position.bottom_right, 2, 9,
      bgcolor      = color.new(color.black, 72),
      border_width = 1,
      border_color = color.new(color.gray,  55),
@@ -253,6 +256,17 @@ if barstate.islast and i_show_table
     table.cell(tbl, 1, 7, cat,
                text_color = in_asm ? i_asm_col : color.gray,
                text_size  = size.small)
+
+    // Row 8: circuit-price provenance; estimates are explicitly identified.
+    string price_status_label = r_price_status == 2 ? "OFFICIAL"
+                              : r_price_status == 1 ? "ESTIMATED"
+                              : "Unavailable"
+    table.cell(tbl, 0, 8, "Circuit data",
+               text_color = color.gray, text_size = size.small)
+    table.cell(tbl, 1, 8, price_status_label,
+               text_color = r_price_status == 2 ? color.lime
+                          : r_price_status == 1 ? color.orange : color.gray,
+               text_size = size.small)
 
 // ── Pine Screener compatible plots (display=none) ─────────────────────────────
 // Use in Screener conditions:
