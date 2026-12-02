@@ -40,14 +40,25 @@ def load_rows(symbol):
                     last = float(row.get("LAST_PRICE") or 0)
                     status = row.get("BAND_PRICE_STATUS", "UNAVAILABLE").upper()
                     status_code = STATUS_CODES.get(status, 0)
-                    lower = float(row["LOWER_BAND_EST"]) if status_code == 1 and row.get("LOWER_BAND_EST") else 0.0
-                    upper = float(row["UPPER_BAND_EST"]) if status_code == 1 and row.get("UPPER_BAND_EST") else 0.0
+                    if status_code == 2:
+                        # Official values are accepted only as a complete upper/lower pair.
+                        lower_raw = row.get("OFFICIAL_LOWER_BAND") or row.get("LOWER_BAND") or ""
+                        upper_raw = row.get("OFFICIAL_UPPER_BAND") or row.get("UPPER_BAND") or ""
+                    elif status_code == 1:
+                        lower_raw = row.get("LOWER_BAND_EST") or ""
+                        upper_raw = row.get("UPPER_BAND_EST") or ""
+                    else:
+                        lower_raw = upper_raw = ""
+                    lower = float(lower_raw) if lower_raw else 0.0
+                    upper = float(upper_raw) if upper_raw else 0.0
+                    if lower <= 0 or upper <= 0:
+                        # Missing/partial absolute prices must never be advertised as valid.
+                        status_code = 0
+                        lower = upper = 0.0
                 except (ValueError, KeyError):
                     continue
                 if pct < 0 or last < 0:
                     continue
-                if status_code != 1:
-                    lower = upper = 0.0
                 stamp = int(datetime.combine(day, time.min, timezone.utc).timestamp())
                 candidate = (stamp, pct, upper, lower, status_code, last,
                              1 if series == "EQ" else 0)
