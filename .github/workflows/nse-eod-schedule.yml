@@ -1,0 +1,16 @@
+name: NSE EOD Schedule (feature branch)
+
+on:
+  schedule:
+    # 11:15 UTC = 16:45 India Standard Time, Monday to Friday.
+    - cron: '15 11 * * 1-5'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  run-feature-etl:
+    uses: shahrukh8115-lab/nse-tradingview-feed/.github/workflows/nse-etl.yml@feature/historical-circuit-data
+    permissions:
+      contents: write
