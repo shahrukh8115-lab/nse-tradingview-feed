@@ -9,6 +9,8 @@ import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.*;
 import java.util.List;
+import java.util.Map;
+import java.util.TreeMap;
 
 /**
  * Generates {@code data/nse_udf_ohlc.csv} from the same MergedRecord list
@@ -66,29 +68,56 @@ public class OhlcExportWriter {
      * @throws IOException if the file cannot be written
      */
     public void write(List<MergedRecord> records) throws IOException {
+        writeInternal(records, true);
+    }
+
+    public void writeFull(List<MergedRecord> records) throws IOException {
+        writeInternal(records, false);
+    }
+
+    private void writeInternal(List<MergedRecord> records, boolean mergeExisting) throws IOException {
         Files.createDirectories(dataDir);
-        Path tmp    = dataDir.resolve(OHLC_FILE_TMP);
+        Path tmp = dataDir.resolve(OHLC_FILE_TMP);
         Path output = dataDir.resolve(OHLC_FILE);
+        Map<String, String[]> rows = new TreeMap<>();
 
-        try (BufferedWriter bw = Files.newBufferedWriter(
-                tmp, StandardCharsets.UTF_8,
-                StandardOpenOption.CREATE,
-                StandardOpenOption.TRUNCATE_EXISTING)) {
-
-            bw.write(HEADER);
-            bw.newLine();
-
-            for (MergedRecord r : records) {
-                bw.write(toRow(r));
-                bw.newLine();
+        if (mergeExisting && Files.exists(output)) {
+            for (String line : Files.readAllLines(output, StandardCharsets.UTF_8).stream().skip(1).toList()) {
+                String[] cells = line.split(",", -1);
+                if (cells.length == 6) rows.put(cells[0], cells);
             }
         }
 
-        Files.move(tmp, output,
-                StandardCopyOption.REPLACE_EXISTING,
-                StandardCopyOption.ATOMIC_MOVE);
+        for (MergedRecord record : records) {
+            String[] incoming = toRow(record).split(",", -1);
+            String[] previous = rows.get(incoming[0]);
+            if (previous != null) {
+                // ASM-only updates use -1 as a private sentinel; retain band fields.
+                if (incoming[1].equals("-1")) {
+                    incoming[1] = previous[1];
+                    incoming[2] = previous[2];
+                    incoming[3] = previous[3];
+                    incoming[5] = previous[5];
+                } else {
+                    if (incoming[2].equals("0")) incoming[2] = previous[2];
+                    if (incoming[3].equals("0")) incoming[3] = previous[3];
+                    if (incoming[5].equals("0")) incoming[5] = previous[5];
+                }
+            } else if (incoming[1].equals("-1")) {
+                incoming[1] = "0";
+            }
+            rows.put(incoming[0], incoming);
+        }
 
-        log.info("[OhlcExportWriter] {} rows → {}", records.size(), output.toAbsolutePath());
+        try (BufferedWriter bw = Files.newBufferedWriter(tmp, StandardCharsets.UTF_8,
+                StandardOpenOption.CREATE, StandardOpenOption.TRUNCATE_EXISTING)) {
+            bw.write(HEADER);
+            bw.newLine();
+            for (String[] row : rows.values()) bw.write(String.join(",", row) + "\\n");
+        }
+        Files.move(tmp, output, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
+        log.info("[OhlcExportWriter] {} records upserted; {} total symbols → {}",
+                records.size(), rows.size(), output.toAbsolutePath());
     }
 
     // ── Private ───────────────────────────────────────────────────────────────
