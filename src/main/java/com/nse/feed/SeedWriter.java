@@ -30,11 +30,20 @@ public class SeedWriter {
      * retain all existing circuit fields while refreshing surveillance fields.
      */
     public void write(List<MergedRecord> records) throws IOException {
+        writeInternal(records, true);
+    }
+
+    /** Replace the entire master from a complete NSE snapshot. */
+    public void writeFull(List<MergedRecord> records) throws IOException {
+        writeInternal(records, false);
+    }
+
+    private void writeInternal(List<MergedRecord> records, boolean mergeExisting) throws IOException {
         Files.createDirectories(dataDir);
         Path output = dataDir.resolve(FEED_FILE);
         Map<String, String[]> rows = new TreeMap<>();
 
-        if (Files.exists(output)) {
+        if (mergeExisting && Files.exists(output)) {
             try (CSVReader reader = new CSVReader(Files.newBufferedReader(output, StandardCharsets.UTF_8))) {
                 String[] header = reader.readNext();
                 String[] row;
