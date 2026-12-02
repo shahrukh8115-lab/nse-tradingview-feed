@@ -62,10 +62,10 @@ public class DeltaBandUpdater {
             int idxNewBand = findCol(header,
                     "PRICE_BAND_NEW", "NEW_PRICE_BAND",
                     "NEW_BAND", "NEW BAND", "NEWBAND",
-                    "PRICE BAND", "PRICEBAND", "PBAND");
+                    "PRICE BAND", "PRICEBAND", "PBAND", "TO");
             int idxOldBand = findCol(header,
                     "PRICE_BAND_OLD", "OLD_PRICE_BAND",
-                    "OLD_BAND", "OLD BAND", "OLDBAND");
+                    "OLD_BAND", "OLD BAND", "OLDBAND", "FROM");
             int idxRemarks = findCol(header, "REMARKS", "REMARK", "REASON", "DESCRIPTION");
 
             if (idxSymbol < 0) {
@@ -73,7 +73,8 @@ public class DeltaBandUpdater {
                 return map;
             }
             if (idxNewBand < 0)
-                log.warn("[Delta] New-band column not found. Header: {}", String.join(",", header));
+                throw new IOException("[Delta] New-band/To column not found. Header: "
+                        + String.join(",", header));
 
             String[] row;
             while ((row = reader.readNext()) != null) {
@@ -82,8 +83,8 @@ public class DeltaBandUpdater {
                     String symbol  = clean(row[idxSymbol]);
                     if (symbol.isEmpty()) continue;
                     String series  = idxSeries >= 0 ? clean(row[idxSeries]) : "EQ";
-                    String rawNew  = (idxNewBand >= 0 && idxNewBand < row.length)
-                                     ? row[idxNewBand].trim() : "";
+                    if (idxNewBand >= row.length) continue;
+                    String rawNew  = row[idxNewBand].trim();
                     String rawOld  = (idxOldBand >= 0 && idxOldBand < row.length)
                                      ? row[idxOldBand].trim() : "";
                     String newLabel = PriceBandDownloader.normaliseBandLabel(rawNew);
