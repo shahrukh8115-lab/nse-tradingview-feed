@@ -36,9 +36,11 @@ jobs:
       - name: Build application
         run: mvn -q clean package -DskipTests
 
-      - name: Generate 2026 historical archive
+      - name: Migrate and refresh latest 2026 archive sessions
         run: |
-          java -jar target/nse-feed-1.0.0.jar --backfill-from 2026-01-01 --backfill-to 2026-12-01
+          # Existing annual archive is retained and migrated by the upsert writer;
+          # only the recent sessions need to be fetched again.
+          java -jar target/nse-feed-1.0.0.jar --backfill-from 2026-11-26 --backfill-to 2026-12-01
           test -s data/history/price_bands_2026.csv.gz
           gzip -t data/history/price_bands_2026.csv.gz
           python3 - <<'PY'
@@ -49,7 +51,8 @@ jobs:
               rows = list(reader)
           dates = sorted({row["DATE"] for row in rows})
           symbols = {row["SYMBOL"] for row in rows if row["SERIES"].upper() in {"EQ", "BE"}}
-          assert rows, "Historical archive is empty"
+          assert len(rows) > 700000, f"Annual archive unexpectedly shrank: {len(rows)} rows"
+          assert len(dates) > 200, f"Annual date coverage unexpectedly shrank: {len(dates)} sessions"
           assert symbols, "No EQ/BE symbols in historical archive"
           required = {"LOWER_BAND_EST", "UPPER_BAND_EST", "BAND_PRICE_STATUS"}
           assert required.issubset(reader.fieldnames), f"Missing estimate columns: {required - set(reader.fieldnames)}"
