@@ -95,6 +95,19 @@ jobs:
                       eligible[date] += 1
                       if row["PREV_CLOSE"] and row["LAST_PRICE"]:
                           matched[date] += 1
+                      status = row["BAND_PRICE_STATUS"]
+                      assert status in {"ESTIMATED", "OFFICIAL", "PARTIAL_OFFICIAL_DATA",
+                                        "NO_BAND_OR_UNAVAILABLE", "UNAVAILABLE"}, status
+                      if status == "ESTIMATED":
+                          assert row["LOWER_BAND_EST"] and row["UPPER_BAND_EST"], row
+                          close = float(row["PREV_CLOSE"])
+                          pct = float(row["BAND_PCT"])
+                          lower = round(close * (1 - pct / 100) + 1e-9, 2)
+                          upper = round(close * (1 + pct / 100) + 1e-9, 2)
+                          assert abs(float(row["LOWER_BAND_EST"]) - lower) < 0.011, row
+                          assert abs(float(row["UPPER_BAND_EST"]) - upper) < 0.011, row
+                      else:
+                          assert not row["LOWER_BAND_EST"] and not row["UPPER_BAND_EST"], row
           for date in sorted(expected_dates):
               assert totals[date] > 3000, f"unexpectedly low count for {date}: {totals[date]}"
               assert eligible[date] > 0, f"no EQ/BE rows found for {date}"
