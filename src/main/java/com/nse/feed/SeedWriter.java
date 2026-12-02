@@ -1,112 +1,119 @@
 package com.nse.feed;
 
 import com.nse.feed.model.MergedRecord;
+import com.opencsv.CSVReader;
+import com.opencsv.exceptions.CsvValidationException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import java.io.BufferedWriter;
 import java.io.IOException;
+import java.io.StringReader;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.*;
-import java.util.List;
+import java.util.*;
 
-/**
- * Writes all MergedRecords to the single consolidated seed file:
- * {@code data/nse_metadata.csv}
- *
- * <h3>Why a single file (not per-symbol)</h3>
- * Per-symbol files would create 2 000+ small files — slow CI checkout,
- * expensive file-system operations, messy git history.  A single CSV is
- * read once by Pine's webhook receiver or a lookup service.
- *
- * <h3>CSV column contract (Pine reads by column name — order is the contract)</h3>
- * <pre>
- *   DATE, SYMBOL, SERIES, LAST_PRICE, LOWER_BAND, UPPER_BAND,
- *   BAND_PCT, BAND_LABEL, ASM_CODE, ASM_TYPE, ASM_STAGE, ASM_LABEL
- * </pre>
- *
- * <ul>
- *   <li>BAND_LABEL  — "20%", "5%", "No Band" (exact NSE string)</li>
- *   <li>ASM_CODE    — 0 / 11 / 12 / 13 / 21 / 22 / 23 / 30</li>
- *   <li>ASM_LABEL   — "STASM-I", "LTASM-II", "GSM", "" (empty = not in ASM)</li>
- * </ul>
- *
- * Written atomically (.tmp → rename) — never partially visible.
- */
+/** Atomically writes the consolidated NSE seed, merging deltas by symbol/series. */
 public class SeedWriter {
-
     private static final Logger log = LoggerFactory.getLogger(SeedWriter.class);
-
-    private static final String FEED_FILE     = "nse_metadata.csv";
+    private static final String FEED_FILE = "nse_metadata.csv";
     private static final String FEED_FILE_TMP = "nse_metadata.csv.tmp";
-
     private static final String HEADER =
-            "DATE,SYMBOL,SERIES,LAST_PRICE,LOWER_BAND,UPPER_BAND," +
-            "BAND_PCT,BAND_LABEL,ASM_CODE,ASM_TYPE,ASM_STAGE,ASM_LABEL";
-
+            "DATE,SYMBOL,SERIES,LAST_PRICE,LOWER_BAND,UPPER_BAND,BAND_PCT,BAND_LABEL,ASM_CODE,ASM_TYPE,ASM_STAGE,ASM_LABEL";
     private final Path dataDir;
 
-    public SeedWriter(String dataDir) {
-        this.dataDir = Paths.get(dataDir);
-    }
+    public SeedWriter(String dataDir) { this.dataDir = Paths.get(dataDir); }
 
     /**
-     * Atomically writes all records to {@code data/nse_metadata.csv}.
-     * On DELTA runs the caller is responsible for merging the delta into
-     * the full set before calling this method.
+     * Full snapshots replace the file. Delta writes upsert into the existing
+     * snapshot. A BAND_PCT of -1 / KEEP_EXISTING means ASM-only update:
+     * retain all existing circuit fields while refreshing surveillance fields.
      */
     public void write(List<MergedRecord> records) throws IOException {
         Files.createDirectories(dataDir);
-        Path tmp    = dataDir.resolve(FEED_FILE_TMP);
         Path output = dataDir.resolve(FEED_FILE);
+        Map<String, String[]> rows = new TreeMap<>();
 
-        try (BufferedWriter bw = Files.newBufferedWriter(
-                tmp, StandardCharsets.UTF_8,
-                StandardOpenOption.CREATE,
-                StandardOpenOption.TRUNCATE_EXISTING)) {
-
-            bw.write(HEADER);
-            bw.newLine();
-
-            for (MergedRecord r : records) {
-                bw.write(toRow(r));
-                bw.newLine();
+        if (Files.exists(output)) {
+            try (CSVReader reader = new CSVReader(Files.newBufferedReader(output, StandardCharsets.UTF_8))) {
+                String[] header = reader.readNext();
+                String[] row;
+                while ((row = reader.readNext()) != null) {
+                    if (row.length < 12) continue;
+                    rows.put(key(row[1], row[2]), row);
+                }
+            } catch (CsvValidationException e) {
+                throw new IOException("Cannot parse existing " + output, e);
             }
         }
 
-        Files.move(tmp, output,
-                StandardCopyOption.REPLACE_EXISTING,
-                StandardCopyOption.ATOMIC_MOVE);
+        for (MergedRecord record : records) {
+            String[] incoming = parseRow(toRow(record));
+            String key = key(incoming[1], incoming[2]);
+            String[] previous = rows.get(key);
+            if (previous != null) {
+                // A delta file has no absolute circuit prices; never replace
+                // populated values with zeros simply because the delta omits them.
+                if (number(incoming[3]) == 0 && number(previous[3]) != 0) incoming[3] = previous[3];
+                if (number(incoming[4]) == 0 && number(previous[4]) != 0) incoming[4] = previous[4];
+                if (number(incoming[5]) == 0 && number(previous[5]) != 0) incoming[5] = previous[5];
+                if (incoming[7].equals("KEEP_EXISTING")) {
+                    incoming[6] = previous[6];
+                    incoming[7] = previous[7];
+                }
+            } else if (incoming[7].equals("KEEP_EXISTING")) {
+                incoming[6] = "0";
+                incoming[7] = "No Band";
+            }
+            rows.put(key, incoming);
+        }
 
-        log.info("[SeedWriter] {} records → {}", records.size(), output.toAbsolutePath());
+        Path tmp = dataDir.resolve(FEED_FILE_TMP);
+        try (BufferedWriter writer = Files.newBufferedWriter(tmp, StandardCharsets.UTF_8,
+                StandardOpenOption.CREATE, StandardOpenOption.TRUNCATE_EXISTING)) {
+            writer.write(HEADER);
+            writer.newLine();
+            for (String[] row : rows.values()) {
+                writer.write(csvRow(row));
+                writer.newLine();
+            }
+        }
+        Files.move(tmp, output, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
+        log.info("[SeedWriter] {} records upserted; {} total symbols → {}",
+                records.size(), rows.size(), output.toAbsolutePath());
     }
 
-    // ── Row formatting ────────────────────────────────────────────────────────
+    private String[] parseRow(String row) throws IOException {
+        try (CSVReader reader = new CSVReader(new StringReader(row))) {
+            String[] parsed = reader.readNext();
+            if (parsed == null || parsed.length != 12) throw new IOException("Invalid generated seed row");
+            return parsed;
+        } catch (CsvValidationException e) {
+            throw new IOException("Invalid generated seed row", e);
+        }
+    }
+
+    private String key(String symbol, String series) { return symbol + "|" + series; }
+    private double number(String value) {
+        try { return Double.parseDouble(value); } catch (Exception e) { return 0; }
+    }
 
     private String toRow(MergedRecord r) {
         return String.join(",",
-                r.date().toString(),
-                esc(r.symbol()),
-                esc(r.series()),
-                fmt(r.lastPrice()),
-                fmt(r.lowerBand()),
-                fmt(r.upperBand()),
-                fmt(r.bandPct()),
-                esc(r.bandLabel()),
-                String.valueOf(r.asmCode().code),
-                esc(r.asmType()),
-                esc(r.asmStage()),
-                esc(r.asmLabel()));
+                r.date().toString(), esc(r.symbol()), esc(r.series()),
+                fmt(r.lastPrice()), fmt(r.lowerBand()), fmt(r.upperBand()),
+                fmt(r.bandPct()), esc(r.bandLabel()), String.valueOf(r.asmCode().code),
+                esc(r.asmType()), esc(r.asmStage()), esc(r.asmLabel()));
     }
-
-    /** Formats a double: whole numbers as integers, others to 2dp. */
+    private String csvRow(String[] row) {
+        StringJoiner joiner = new StringJoiner(",");
+        for (String value : row) joiner.add(esc(value));
+        return joiner.toString();
+    }
     private String fmt(double v) {
         return (v == Math.floor(v) && !Double.isInfinite(v))
-               ? String.valueOf((long) v)
-               : String.format("%.2f", v);
+                ? String.valueOf((long) v) : String.format(Locale.ROOT, "%.2f", v);
     }
-
-    /** CSV-escapes a string only when it contains commas or double-quotes. */
     private String esc(String s) {
         if (s == null) return "";
         if (s.contains(",") || s.contains("\""))
