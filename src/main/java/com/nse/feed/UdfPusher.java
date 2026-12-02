@@ -93,7 +93,7 @@ public class UdfPusher {
             return;
         }
 
-        String endpoint = serverUrl.stripTrailing("/") + BULK_ENDPOINT;
+        String endpoint = serverUrl.replaceAll("/+$", "") + BULK_ENDPOINT;
         log.info("[UdfPusher] Pushing {} chars to {}", body.length(), endpoint);
 
         HttpClient client = HttpClient.newBuilder()
