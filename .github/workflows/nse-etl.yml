@@ -54,7 +54,7 @@ jobs:
         if: github.event_name == 'push'
         run: |
           echo "Validating two effective sessions using each prior NSE sec_list and exact-date bhavdata."
-          java -jar target/nse-feed-1.0.0.jar --backfill-from 2026-11-30 --backfill-to 2026-12-01
+          java -jar target/nse-feed-1.0.0.jar --backfill-from 2026-11-26 --backfill-to 2026-12-01
           test -s data/history/price_bands_2026.csv.gz
           gzip -t data/history/price_bands_2026.csv.gz
           BEFORE_SHA="$(sha256sum data/history/price_bands_2026.csv.gz | cut -d' ' -f1)"
@@ -67,7 +67,7 @@ jobs:
           python3 - <<'PY'
           import csv, gzip
           path = "data/history/price_bands_2026.csv.gz"
-          expected_dates = {"2026-11-30", "2026-12-01"}
+          expected_dates = {"2026-11-26", "2026-11-27", "2026-11-30", "2026-12-01"}
           seen = set()
           totals = {date: 0 for date in expected_dates}
           matched = {date: 0 for date in expected_dates}
