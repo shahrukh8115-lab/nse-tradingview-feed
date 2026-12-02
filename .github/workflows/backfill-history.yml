@@ -8,6 +8,8 @@ on:
       - '.github/workflows/backfill-history.yml'
       - 'pom.xml'
       - 'src/**'
+      - 'udf-server/**'
+      - 'pine/**'
 
 permissions:
   contents: write
@@ -52,8 +54,15 @@ jobs:
           statuses = {row["BAND_PRICE_STATUS"] for row in rows}
           assert statuses.issubset({"ESTIMATED", "OFFICIAL", "PARTIAL_OFFICIAL_DATA", "NO_BAND_OR_UNAVAILABLE", "UNAVAILABLE"}), f"Unexpected status values: {statuses}"
           for row in rows:
-              if row["BAND_PRICE_STATUS"] == "ESTIMATED":
+              status = row["BAND_PRICE_STATUS"]
+              if status == "ESTIMATED":
                   assert row["LOWER_BAND_EST"] and row["UPPER_BAND_EST"], "Estimated row missing a limit"
+                  close = float(row["PREV_CLOSE"])
+                  pct = float(row["BAND_PCT"])
+                  expected_lower = round(close * (1 - pct / 100) + 1e-9, 2)
+                  expected_upper = round(close * (1 + pct / 100) + 1e-9, 2)
+                  assert abs(float(row["LOWER_BAND_EST"]) - expected_lower) < 0.011, row
+                  assert abs(float(row["UPPER_BAND_EST"]) - expected_upper) < 0.011, row
               else:
                   assert not (row["LOWER_BAND_EST"] or row["UPPER_BAND_EST"]), "Non-estimated row contains calculated limits"
           print(f"Archived {len(rows)} rows across {len(dates)} effective dates and {len(symbols)} EQ/BE symbols.")
