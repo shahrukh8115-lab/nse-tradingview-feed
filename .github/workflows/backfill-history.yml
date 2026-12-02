@@ -8,11 +8,13 @@ on:
       - '.github/workflows/backfill-history.yml'
       - 'pom.xml'
       - 'src/**'
-      - 'udf-server/**'
-      - 'pine/**'
 
 permissions:
   contents: write
+
+concurrency:
+  group: historical-price-band-backfill-${{ github.ref }}
+  cancel-in-progress: false
 
 jobs:
   backfill:
