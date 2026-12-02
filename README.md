@@ -99,10 +99,10 @@ Without the two-step warm-up NSE returns 401 or an empty response.
 ## Current exports (not yet a TradingView feed)
 
 The ETL writes `data/nse_metadata.csv` and `data/nse_udf_ohlc.csv` as current
-symbol snapshots. `nse_udf_ohlc.csv` is a metadata-packing experiment, not
+symbol snapshots. `nse_udf_ohlc.csv` is a metadata-packing export, not normal
 historical OHLC bars: it has no timestamp column and keeps one row per symbol.
-The values are packed into standard OHLCV columns for a possible custom
-consumer, but this alone does not implement TradingView's UDF protocol.
+The separate `udf-server/` service reads the dated historical archive and
+exposes a daily metadata series through TradingView's UDF protocol.
 
 The legacy per-symbol seed format described below is retained for reference;
 it should not be interpreted as a deployed or currently validated TradingView
@@ -251,14 +251,14 @@ previous close separately. Any calculated rupee upper/lower values must be
 marked as derived until an exchange file containing those exact values is
 validated. The current estimator rounds to two decimal places for display only;
 it does not claim to reproduce symbol-specific NSE tick-size rounding. These
-estimated fields are currently part of the historical archive only and are
-not yet fed into the daily TradingView/UDF export. See NSE's [Daily review of Price Bands](https://www.nseindia.com/static/regulations/daily-price-bands-reports).
+estimated fields are exposed by the historical UDF service; they are not yet
+populated from the daily current-snapshot ETL. See NSE's [Daily review of Price Bands](https://www.nseindia.com/static/regulations/daily-price-bands-reports).
 
 ### Historical backfill validation
 
 The feature-branch workflow checks four consecutive trading sessions spanning
-a weekend, validates unique dated security keys and EQ/BE price coverage, and
-runs the same backfill twice to verify byte-identical output. These are smoke
+a weekend, validates unique dated security keys, estimate/status consistency,
+and EQ/BE price coverage, and runs the same backfill twice to verify byte-identical output. It also runs UDF endpoint tests for the field mapping. These are smoke
 tests for the selected dates, not proof that every historical year is available
 from NSE archives.
 
