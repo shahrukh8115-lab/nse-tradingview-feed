@@ -101,7 +101,8 @@ float  r_lower_band = udf_mode and not na(udf_lower_band) ? udf_lower_band      
 float  r_upper_band = udf_mode and not na(udf_upper_band) ? udf_upper_band             : 0.0
 // close/status code: 0 = unavailable, 1 = estimated, 2 = official.
 int    r_price_status = udf_mode and not na(udf_price_status_f) ? int(udf_price_status_f) : 0
-int    r_asm_code   = udf_mode and not na(udf_asm_code_f) ? int(udf_asm_code_f)        : i_asm_code
+// The historical UDF archive does not contain ASM fields; keep ASM unavailable in UDF mode.
+int    r_asm_code   = udf_mode ? 0 : i_asm_code
 float  r_last_price = udf_mode and not na(udf_last_price) ? udf_last_price             : 0.0
 
 // Derive band label: prefer manual override, else build from band_pct
