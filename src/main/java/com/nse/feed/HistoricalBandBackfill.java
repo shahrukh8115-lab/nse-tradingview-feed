@@ -76,13 +76,27 @@ public class HistoricalBandBackfill {
                     continue;
                 }
 
-                String bhavCsv = client.downloadSecBhavDataExact(effectiveDate);
-                if (bhavCsv == null) {
+                String bhavCsv;
+                Map<String, String[]> prices;
+                try {
+                    bhavCsv = client.downloadSecBhavDataExact(effectiveDate);
+                    if (bhavCsv == null) {
+                        missing++;
+                        log.info("[History] No bhavdata for effective date {}; likely holiday/unavailable", effectiveDate);
+                        continue;
+                    }
+                    prices = parseBhavData(bhavCsv, effectiveDate);
+                    if (prices.isEmpty()) {
+                        missing++;
+                        log.warn("[History] No matching EQ/BE price rows for {}; skipping date", effectiveDate);
+                        continue;
+                    }
+                } catch (IOException e) {
                     missing++;
-                    log.info("[History] No bhavdata for effective date {}; likely holiday/unavailable", effectiveDate);
+                    log.warn("[History] Bhavdata invalid/unavailable for {}; skipping date: {}",
+                            effectiveDate, e.getMessage());
                     continue;
                 }
-                Map<String, String[]> prices = parseBhavData(bhavCsv, effectiveDate);
                 List<PriceBandRecord> rows = parser.parseSecListCsv(secListCsv);
                 if (rows.isEmpty()) {
                     log.warn("[History] Empty/invalid sec_list from {} for {}; not recording it.",
