@@ -1,19 +1,13 @@
-name: Historical Price Band Backfill
+name: Historical Price Band Archive Migration (Manual)
 
 on:
-  push:
-    branches:
-      - feature/historical-circuit-data
-    paths:
-      - '.github/workflows/backfill-history.yml'
-      - 'pom.xml'
-      - 'src/**'
+  workflow_dispatch:
 
 permissions:
   contents: write
 
 concurrency:
-  group: historical-price-band-backfill-${{ github.ref }}
+  group: nse-price-band-archive-${{ github.ref }}
   cancel-in-progress: false
 
 jobs:
