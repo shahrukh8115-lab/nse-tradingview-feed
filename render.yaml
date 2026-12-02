@@ -1,0 +1,15 @@
+services:
+  - type: web
+    name: nse-band-udf
+    runtime: docker
+    plan: free
+    branch: feature/historical-circuit-data
+    dockerfilePath: ./udf-server/Dockerfile
+    dockerContext: .
+    healthCheckPath: /health
+    autoDeploy: true
+    envVars:
+      - key: PORT
+        value: "8080"
+      - key: NSE_DATA_DIR
+        value: /app/data/history
