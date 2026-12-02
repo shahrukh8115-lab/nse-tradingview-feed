@@ -20,8 +20,8 @@ TradingView `request.seed()`, and auto-publishes via GitHub Actions.
 │    / --force-full)                                              │
 │          │                              │                       │
 │  PriceBandDownloader          DeltaBandUpdater                  │
-│  circuit_DDMMYYYY.csv    eq_band_changes_DDMMYYYY.csv           │
-│  (~2000 rows, ALL EQ)    (~10-50 rows, CHANGED only)            │
+│  sec_list_DDMMYYYY.csv  eq_band_changes_DDMMYYYY.csv           │
+│  (full price-band list) (changed symbols only)                  │
 │          │                              │                       │
 │          └──────────┬───────────────────┘                       │
 │                     │                                           │
@@ -50,8 +50,10 @@ Triggered automatically when **any** of the following is true:
 | Today is **Monday** | Weekly re-baseline to prevent drift |
 | `--force-full` CLI flag passed | Manual override |
 
-Downloads `circuit_DDMMYYYY.csv` — the full NSE price band file containing
-**all ~2000 EQ symbols** with their current band %. After a successful
+Downloads `sec_list_DDMMYYYY.csv` — NSE's full CM price-band/security list
+with the current `PRICE_BAND` value for each listed security. The separate
+`circuit_DDMMYYYY.csv` report is labelled **Update Circuit breaker** by NSE;
+it is not the full security-wise price-band master. After a successful
 cold-start the sentinel file `data/cold_start.done` is written and committed
 so that the next daily run knows the baseline exists.
 
@@ -78,9 +80,9 @@ GET https://www.nseindia.com/api/reports
 
 | File | archives name | When used |
 |---|---|---|
-| `circuit_DDMMYYYY.csv` | Security Wise Daily Price Band | Cold-start |
-| `eq_band_changes_DDMMYYYY.csv` | Equity Band Change | Daily delta |
-| `asm_DDMMYYYY.csv` | Additional Surveillance Measure (ASM) | Every run |
+| `sec_list_DDMMYYYY.csv` | CM - Price Band complete list | Cold-start |
+| `eq_band_changes_DDMMYYYY.csv` | Price Band changes from next trade date | Daily delta |
+| `/api/reportASM` | Combined long-term and short-term ASM report | Every run |
 
 **Session warm-up (mandatory before any download):**
 ```
