@@ -147,7 +147,7 @@ jobs:
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
-          git fetch origin "$GITHUB_REF_NAME"
+          git fetch origin "+refs/heads/$GITHUB_REF_NAME:refs/remotes/origin/$GITHUB_REF_NAME"
           git reset --mixed "origin/$GITHUB_REF_NAME"
           git add data/history/
           git diff --cached --quiet && { echo "Historical archive unchanged."; exit 0; }
@@ -213,7 +213,7 @@ jobs:
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
-          git fetch origin "$GITHUB_REF_NAME"
+          git fetch origin "+refs/heads/$GITHUB_REF_NAME:refs/remotes/origin/$GITHUB_REF_NAME"
           git reset --mixed "origin/$GITHUB_REF_NAME"
           git add data/
           git diff --cached --quiet || git commit -m "chore: NSE EOD data $(TZ=Asia/Kolkata date +'%Y-%m-%d')"
