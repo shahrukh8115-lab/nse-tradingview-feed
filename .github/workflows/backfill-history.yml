@@ -6,6 +6,8 @@ on:
       - feature/historical-circuit-data
     paths:
       - '.github/workflows/backfill-history.yml'
+      - 'pom.xml'
+      - 'src/**'
 
 permissions:
   contents: write
@@ -45,8 +47,17 @@ jobs:
           symbols = {row["SYMBOL"] for row in rows if row["SERIES"].upper() in {"EQ", "BE"}}
           assert rows, "Historical archive is empty"
           assert symbols, "No EQ/BE symbols in historical archive"
+          required = {"LOWER_BAND_EST", "UPPER_BAND_EST", "BAND_PRICE_STATUS"}
+          assert required.issubset(reader.fieldnames), f"Missing estimate columns: {required - set(reader.fieldnames)}"
+          statuses = {row["BAND_PRICE_STATUS"] for row in rows}
+          assert statuses.issubset({"ESTIMATED", "OFFICIAL", "PARTIAL_OFFICIAL_DATA", "NO_BAND_OR_UNAVAILABLE", "UNAVAILABLE"}), f"Unexpected status values: {statuses}"
+          for row in rows:
+              if row["BAND_PRICE_STATUS"] == "ESTIMATED":
+                  assert row["LOWER_BAND_EST"] and row["UPPER_BAND_EST"], "Estimated row missing a limit"
+              else:
+                  assert not (row["LOWER_BAND_EST"] or row["UPPER_BAND_EST"]), "Non-estimated row contains calculated limits"
           print(f"Archived {len(rows)} rows across {len(dates)} effective dates and {len(symbols)} EQ/BE symbols.")
-          print(f"Date coverage: {dates[0]} to {dates[-1]}")
+          print(f"Date coverage: {dates[0]} to {dates[-1]}; estimate statuses: {sorted(statuses)}")
           PY
 
       - name: Commit historical archive
