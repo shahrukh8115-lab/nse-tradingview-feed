@@ -21,13 +21,16 @@ SYMBOL_RE = re.compile(r"^[A-Z0-9._&-]{1,40}$")
 
 
 def load_rows(symbol):
-    rows = []
+    # A symbol may have both EQ and BE archive rows for one date. Prefer EQ;
+    # use BE only when EQ is absent. Never let CSV ordering choose the bar.
+    by_date = {}
     for path in sorted(DATA_DIR.glob("price_bands_*.csv.gz")):
         with gzip.open(path, "rt", encoding="utf-8", newline="") as stream:
             for row in csv.DictReader(stream):
                 if row.get("SYMBOL", "").upper() != symbol:
                     continue
-                if row.get("SERIES", "").upper() not in ("EQ", "BE"):
+                series = row.get("SERIES", "").upper()
+                if series not in ("EQ", "BE"):
                     continue
                 try:
                     day = date.fromisoformat(row["DATE"])
@@ -40,8 +43,10 @@ def load_rows(symbol):
                 # TradingView UDF timestamps are Unix seconds. Daily bars are
                 # timestamped at 00:00 UTC to avoid local-time DST ambiguity.
                 stamp = int(datetime.combine(day, time.min, timezone.utc).timestamp())
-                rows.append((stamp, pct, last))
-    return sorted({item[0]: item for item in rows}.values())
+                candidate = (stamp, pct, last, 1 if series == "EQ" else 0)
+                if stamp not in by_date or candidate[3] > by_date[stamp][3]:
+                    by_date[stamp] = candidate
+    return [(stamp, pct, last) for stamp, pct, last, _ in sorted(by_date.values())]
 
 
 class Handler(BaseHTTPRequestHandler):
