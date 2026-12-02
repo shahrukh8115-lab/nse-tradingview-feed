@@ -128,6 +128,26 @@ jobs:
           PY
           echo "Historical archive smoke test passed."
 
+      - name: Refresh recent historical circuit archive after feature validation
+        if: github.event_name == 'push'
+        env:
+          TZ: Asia/Kolkata
+        run: |
+          END_DATE="$(date +'%Y-%m-%d')"
+          START_DATE="$(date -d "$END_DATE - 7 days" +'%Y-%m-%d')"
+          echo "Refreshing historical circuit archive from $START_DATE through $END_DATE."
+          java -jar target/nse-feed-1.0.0.jar --backfill-from "$START_DATE" --backfill-to "$END_DATE"
+
+      - name: Commit refreshed archive from feature validation
+        if: github.event_name == 'push'
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add data/history/
+          git diff --cached --quiet && { echo "Historical archive unchanged."; exit 0; }
+          git commit -m "data: refresh historical circuit archive"
+          git push
+
       - name: Run ETL
         if: github.event_name != 'push'
         env:
