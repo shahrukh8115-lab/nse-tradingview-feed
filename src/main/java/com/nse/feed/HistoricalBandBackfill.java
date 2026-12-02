@@ -111,18 +111,28 @@ public class HistoricalBandBackfill {
 
                 if (yearRows == null) yearRows = loadYear(year);
                 int matchedPrices = 0;
+                int eligiblePrices = 0;
+                Map<String, Integer> seriesCounts = new TreeMap<>();
                 for (PriceBandRecord row : rows) {
+                    String series = row.getSeries() == null ? "" : row.getSeries().trim().toUpperCase();
+                    seriesCounts.merge(series, 1, Integer::sum);
                     String key = effectiveDate + "|" + row.getSymbol() + "|" + row.getSeries();
                     String[] price = prices.get(row.getSymbol() + "|" + row.getSeries());
-                    if (price != null && !price[0].isBlank() && !price[1].isBlank()) {
-                        matchedPrices++;
+                    boolean eligible = series.equals("EQ") || series.equals("BE");
+                    if (eligible) {
+                        eligiblePrices++;
+                        if (price != null && !price[0].isBlank() && !price[1].isBlank()) {
+                            matchedPrices++;
+                        }
                     }
                     yearRows.put(key, toCsv(effectiveDate, sourceDate, row, price));
                 }
                 yearFound++;
                 found++;
-                log.info("[History] Effective {} (sec_list {}): {} symbols, {} matched prices, {} missing prices",
-                        effectiveDate, sourceDate, rows.size(), matchedPrices, rows.size() - matchedPrices);
+                log.info("[History] Effective {} (sec_list {}): {} total rows, {} EQ/BE eligible, "
+                                + "{} EQ/BE price matches ({} missing); series breakdown {}",
+                        effectiveDate, sourceDate, rows.size(), eligiblePrices, matchedPrices,
+                        eligiblePrices - matchedPrices, seriesCounts);
                 pause();
             }
 
