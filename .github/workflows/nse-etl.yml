@@ -53,10 +53,17 @@ jobs:
       - name: Historical archive smoke test (two sessions)
         if: github.event_name == 'push'
         run: |
-          echo "Validating effective session 2026-11-30 using the prior NSE sec_list and exact-date bhavdata."
+          echo "Validating two effective sessions using each prior NSE sec_list and exact-date bhavdata."
           java -jar target/nse-feed-1.0.0.jar --backfill-from 2026-11-30 --backfill-to 2026-12-01
           test -s data/history/price_bands_2026.csv.gz
           gzip -t data/history/price_bands_2026.csv.gz
+          BEFORE_SHA="$(sha256sum data/history/price_bands_2026.csv.gz | cut -d' ' -f1)"
+          echo "Re-running the same backfill to verify idempotency."
+          java -jar target/nse-feed-1.0.0.jar --backfill-from 2026-11-30 --backfill-to 2026-12-01
+          gzip -t data/history/price_bands_2026.csv.gz
+          AFTER_SHA="$(sha256sum data/history/price_bands_2026.csv.gz | cut -d' ' -f1)"
+          test "$BEFORE_SHA" = "$AFTER_SHA"
+          echo "Idempotency check passed: second run produced byte-identical archive."
           python3 - <<'PY'
           import csv, gzip
           path = "data/history/price_bands_2026.csv.gz"
