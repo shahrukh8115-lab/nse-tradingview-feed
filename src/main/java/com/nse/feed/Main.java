@@ -138,7 +138,7 @@ public class Main {
 
                 // Write consolidated seed file (nse_metadata.csv — never altered below)
                 List<MergedRecord> merged = merger.mergeFull(priceBands, asmMap);
-                seedWriter.write(merged);
+                seedWriter.writeFull(merged);
 
                 // Write OHLC export CSV + push to UDF server
                 ohlcWriter.write(merged);
