@@ -137,7 +137,7 @@ public class Main {
                 asmFullWr.write(tradeDate, asmMap);
 
                 // Write consolidated seed file (nse_metadata.csv — never altered below)
-                List<MergedRecord> merged = merger.mergeFull(priceBands, asmMap);
+                List<MergedRecord> merged = merger.mergeFull(tradeDate, priceBands, asmMap);
                 seedWriter.writeFull(merged);
 
                 // Write OHLC export CSV + push to UDF server
@@ -176,7 +176,7 @@ public class Main {
 
                 if (!deltaMap.isEmpty() || !effectiveAsm.isEmpty()) {
                     List<MergedRecord> deltaRecords =
-                            merger.mergeDelta(deltaMap, effectiveAsm, prevAsmMap);
+                            merger.mergeDelta(tradeDate, deltaMap, effectiveAsm, prevAsmMap);
 
                     // nse_metadata.csv — full upsert (unchanged contract)
                     seedWriter.write(deltaRecords);
