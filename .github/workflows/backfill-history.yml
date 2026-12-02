@@ -1,0 +1,59 @@
+name: Historical Price Band Backfill
+
+on:
+  push:
+    branches:
+      - feature/historical-circuit-data
+    paths:
+      - '.github/workflows/backfill-history.yml'
+
+permissions:
+  contents: write
+
+jobs:
+  backfill:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout feature branch
+        uses: actions/checkout@v4
+        with:
+          ref: feature/historical-circuit-data
+          fetch-depth: 1
+
+      - name: Set up Java 17
+        uses: actions/setup-java@v4
+        with:
+          java-version: '17'
+          distribution: 'temurin'
+          cache: 'maven'
+
+      - name: Build application
+        run: mvn -q clean package -DskipTests
+
+      - name: Generate 2026 historical archive
+        run: |
+          java -jar target/nse-feed-1.0.0.jar --backfill-from 2026-01-01 --backfill-to 2026-12-01
+          test -s data/history/price_bands_2026.csv.gz
+          gzip -t data/history/price_bands_2026.csv.gz
+          python3 - <<'PY'
+          import csv, gzip
+          path = "data/history/price_bands_2026.csv.gz"
+          with gzip.open(path, "rt", newline="", encoding="utf-8") as source:
+              reader = csv.DictReader(source)
+              rows = list(reader)
+          dates = sorted({row["DATE"] for row in rows})
+          symbols = {row["SYMBOL"] for row in rows if row["SERIES"].upper() in {"EQ", "BE"}}
+          assert rows, "Historical archive is empty"
+          assert symbols, "No EQ/BE symbols in historical archive"
+          print(f"Archived {len(rows)} rows across {len(dates)} effective dates and {len(symbols)} EQ/BE symbols.")
+          print(f"Date coverage: {dates[0]} to {dates[-1]}")
+          PY
+
+      - name: Commit historical archive
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add data/history/
+          git diff --cached --quiet && { echo "No archive changes to commit."; exit 0; }
+          git commit -m "data: add 2026 historical NSE price-band archive"
+          git push origin HEAD:feature/historical-circuit-data
