@@ -163,3 +163,53 @@ Next full extract: next Monday or --force-full
 ```
 This file is committed by GitHub Actions so subsequent runs on the same
 runner (or a fresh checkout) know whether a baseline already exists.
+
+---
+
+## Historical Price-Band Archive
+
+The historical backfill stores dated NSE price-band snapshots separately from the
+per-symbol TradingView seed files:
+
+`data/history/price_bands_YYYY.csv.gz`
+
+Each annual gzip file contains:
+
+| Column | Meaning |
+|---|---|
+| `DATE` | Effective trading session for the band |
+| `SOURCE_DATE` | Date of the NSE `sec_list_DDMMYYYY.csv` file used |
+| `SYMBOL`, `SERIES` | NSE security identifier |
+| `BAND_PCT`, `BAND_LABEL` | Band percentage and source label |
+| `PREV_CLOSE`, `LAST_PRICE` | Prices from the exact-date NSE full securities bhavdata |
+
+NSE's dated `sec_list` is published after the close and is treated as the
+band master for the next trading session. The backfill therefore records its
+source date separately from the effective session date. Weekends are skipped;
+weekdays without an exact-date bhavdata file (for example, exchange holidays)
+are skipped rather than filled with stale prices.
+
+Run a historical range with:
+
+```bash
+java -jar target/nse-feed-1.0.0.jar --backfill-from 2026-11-26 --backfill-to 2026-12-01
+```
+
+The backfill is idempotent: rows are upserted by `DATE|SYMBOL|SERIES` into
+the annual archive. Missing price matches remain blank; they are not estimated.
+
+**Important data limitation:** NSE's `sec_list` archive provides the applicable
+band percentage/label, not the exact exchange-published upper and lower circuit
+prices. `PREV_CLOSE` plus `BAND_PCT` may be used for a separately labelled
+estimate, but it must not be presented as the official circuit price. Exact
+upper/lower limits require a verified NSE source containing those values.
+Likewise, `HIGH_PRICE` and `LOW_PRICE` in bhavdata are traded session
+extremes, not circuit limits.
+
+### Historical backfill validation
+
+The feature-branch workflow checks four consecutive trading sessions spanning
+a weekend, validates unique dated security keys and EQ/BE price coverage, and
+runs the same backfill twice to verify byte-identical output. These are smoke
+tests for the selected dates, not proof that every historical year is available
+from NSE archives.
