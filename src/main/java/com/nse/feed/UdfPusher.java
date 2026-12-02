@@ -34,9 +34,11 @@ import java.time.Duration;
  *   Authorization: Bearer {UDF_AUTH_TOKEN}   (if set)
  * </pre>
  *
- * The UDF server must parse the posted CSV and update its in-memory /
- * Redis / file-backed bar store.  A minimal Spring Boot reference
- * implementation is included in the {@code udf-server/} directory.
+ * The receiving UDF server must parse the posted CSV and expose the
+ * TradingView UDF HTTP protocol (including /config, /symbols, and /history).
+ * This repository currently contains the pusher contract only; it does not
+ * include or deploy a UDF server. A successful HTTP POST alone does not prove
+ * that TradingView can resolve symbols or request historical bars.
  *
  * <h3>Retry policy</h3>
  * Up to {@value MAX_ATTEMPTS} attempts with exponential back-off
