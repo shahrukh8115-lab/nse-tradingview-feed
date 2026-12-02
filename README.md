@@ -265,9 +265,18 @@ from NSE archives.
 
 ## TradingView integration status
 
-A complete TradingView integration still requires a reachable UDF-compatible
-HTTP server implementing at least `/config`, `/symbols`, `/search`,
-`/symbol_info`, and `/history`, plus timestamped historical records and a
-validated source for the circuit-price fields. Neither the server nor a public
-endpoint is currently deployed. Do not configure TradingView against this
-repository as though it were already a working data feed.
+A UDF-compatible HTTP server implementation is included under `udf-server/`
+and a Render service is configured in `render.yaml`. The service reads the
+dated annual archive and exposes `NSEBAND:SYMBOL` daily metadata bars:
+published band %, estimated upper/lower rupee limits, a numeric provenance
+code, and last traded price. The current archive provides estimates only;
+official absolute circuit prices are not sourced yet.
+
+This UDF endpoint is intended for a custom TradingView Charting Library
+application. It does **not** add a symbol to the standard TradingView website,
+and ordinary Pine Script cannot call an arbitrary UDF URL using
+`request.security()`. A standard TradingView/Pine deployment requires a
+TradingView-supported symbol data source (for example, an approved Pine Seeds
+feed). The daily current-snapshot ETL is also not yet wired into the historical
+UDF archive, so the service should be treated as historical/end-of-day data
+until that path and the live endpoint are independently verified.
