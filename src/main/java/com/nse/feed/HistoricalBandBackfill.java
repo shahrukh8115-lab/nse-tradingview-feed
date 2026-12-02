@@ -22,7 +22,7 @@ import java.util.zip.GZIPOutputStream;
 public class HistoricalBandBackfill {
     private static final Logger log = LoggerFactory.getLogger(HistoricalBandBackfill.class);
     private static final String HEADER =
-            "DATE,SOURCE_DATE,SYMBOL,SERIES,BAND_PCT,BAND_LABEL,PREV_CLOSE,LAST_PRICE";
+            "DATE,SOURCE_DATE,SYMBOL,SERIES,BAND_PCT,BAND_LABEL,PREV_CLOSE,LAST_PRICE,LOWER_BAND_EST,UPPER_BAND_EST,BAND_PRICE_STATUS";
 
     private final NseClient client;
     private final Path historyDir;
@@ -155,6 +155,10 @@ public class HistoricalBandBackfill {
             while ((line = reader.readLine()) != null) {
                 String[] cells = line.split(",", -1);
                 if (cells.length < 8) continue;
+                if (cells.length == 8) {
+                    BandPriceEstimate.Result estimate = BandPriceEstimate.resolve("", "", cells[6], parsePct(cells[4]));
+                    line = line + "," + estimate.getLower() + "," + estimate.getUpper() + "," + estimate.getStatus();
+                }
                 rows.put(cells[0] + "|" + cells[2] + "|" + cells[3], line);
             }
         } catch (IOException e) {
@@ -256,9 +260,17 @@ public class HistoricalBandBackfill {
                           PriceBandRecord row, String[] price) {
         String prevClose = price == null ? "" : price[0];
         String lastPrice = price == null ? "" : price[1];
+        BandPriceEstimate.Result estimate = BandPriceEstimate.resolve("", "", prevClose, row.getBandPct());
         return effectiveDate + "," + sourceDate + "," + safe(row.getSymbol()) + ","
                 + safe(row.getSeries()) + "," + row.getBandPct() + ","
-                + safe(row.getBandLabel()) + "," + prevClose + "," + lastPrice;
+                + safe(row.getBandLabel()) + "," + prevClose + "," + lastPrice + ","
+                + estimate.getLower() + "," + estimate.getUpper() + "," + estimate.getStatus();
+    }
+
+    private double parsePct(String raw) {
+        if (raw == null || raw.isBlank()) return 0.0;
+        try { return Double.parseDouble(raw.trim()); }
+        catch (NumberFormatException ex) { return 0.0; }
     }
 
     private String safe(String value) {
