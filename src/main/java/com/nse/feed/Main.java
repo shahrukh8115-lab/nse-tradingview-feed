@@ -91,6 +91,22 @@ public class Main {
 
         try (NseClient client = new NseClient()) {
 
+            int fromIdx = argList.indexOf("--backfill-from");
+            int toIdx = argList.indexOf("--backfill-to");
+            if (fromIdx >= 0 || toIdx >= 0) {
+                if (fromIdx < 0 || toIdx < 0
+                        || fromIdx + 1 >= argList.size()
+                        || toIdx + 1 >= argList.size()) {
+                    throw new IllegalArgumentException(
+                            "Use both --backfill-from YYYY-MM-DD and --backfill-to YYYY-MM-DD.");
+                }
+                LocalDate from = LocalDate.parse(argList.get(fromIdx + 1));
+                LocalDate to = LocalDate.parse(argList.get(toIdx + 1));
+                new HistoricalBandBackfill(client, DATA_DIR).run(from, to);
+                log.info("[History] Backfill command finished.");
+                return;
+            }
+
             DataMerger       merger      = new DataMerger();
             SeedWriter       seedWriter  = new SeedWriter(DATA_DIR);
             OhlcExportWriter ohlcWriter  = new OhlcExportWriter(DATA_DIR);
