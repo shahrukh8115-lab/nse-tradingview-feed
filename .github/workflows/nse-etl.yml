@@ -50,6 +50,15 @@ jobs:
       - name: Build JAR
         run: mvn -q clean package -DskipTests
 
+      - name: Historical archive smoke test (one session)
+        if: github.event_name == 'push'
+        run: |
+          echo "Validating effective session 2026-12-01 using the prior NSE sec_list and exact-date bhavdata."
+          java -jar target/nse-feed-1.0.0.jar --backfill-from 2026-12-01 --backfill-to 2026-12-01
+          test -s data/history/price_bands_2026.csv.gz
+          gzip -t data/history/price_bands_2026.csv.gz
+          echo "Historical archive smoke test passed."
+
       - name: Run ETL
         if: github.event_name != 'push'
         env:
