@@ -24,6 +24,8 @@ class UdfServerTest(unittest.TestCase):
             f.write("2026-12-01,2026-11-30,RELIANCE,EQ,10,10%,1470,1490,,,1323.00,1617.00,ESTIMATED\n")
             f.write("2026-12-01,2026-11-30,RELIANCE,BE,20,20%,1470,1490,,,1176.00,1764.00,ESTIMATED\n")
             f.write("2026-12-01,2026-11-30,TCS,EQ,5,5%,3000,3020,2850,3150,,,OFFICIAL\n")
+            f.write("2026-12-01,2026-11-30,INFY,EQ,5,5%,1500,1510,1425,,,,OFFICIAL\n")
+            f.write("2026-12-01,2026-11-30,WIPRO,EQ,5,5%,250,252,,,,,UNAVAILABLE\n")
         self.server = udf.ThreadingHTTPServer(("127.0.0.1", 0), udf.Handler)
         self.thread = threading.Thread(target=self.server.serve_forever, daemon=True)
         self.thread.start()
@@ -59,7 +61,7 @@ class UdfServerTest(unittest.TestCase):
     def test_missing_prices_do_not_look_like_estimates(self):
         start = int(time.mktime(time.strptime("2026-11-29", "%Y-%m-%d")))
         end = int(time.mktime(time.strptime("2026-12-02", "%Y-%m-%d")))
-        result = self.get(f"/history?symbol=NSEBAND:TCS&resolution=1D&from={start}&to={end}")
+        result = self.get(f"/history?symbol=NSEBAND:WIPRO&resolution=1D&from={start}&to={end}")
         self.assertEqual(result["s"], "ok")
         self.assertEqual(result["h"], [0.0])
         self.assertEqual(result["l"], [0.0])
