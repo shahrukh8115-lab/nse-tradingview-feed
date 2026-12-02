@@ -6,6 +6,8 @@ on:
       - feature/historical-circuit-data
     paths:
       - 'src/**'
+      - 'udf-server/**'
+      - 'render.yaml'
       - 'pom.xml'
       - '.github/workflows/nse-etl.yml'
   schedule:
