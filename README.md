@@ -208,15 +208,18 @@ upper/lower limits require a verified NSE source containing those values.
 Likewise, `HIGH_PRICE` and `LOW_PRICE` in bhavdata are traded session
 extremes, not circuit limits.
 
-**Separate historical change-event source:** NSE also exposes a
-[Historical Price Band Changes report](https://www.nseindia.com/reports/price-band-changes)
-with the columns Effective date, Symbol, Security Name, From and To. This is
-useful for recording band-change events, but it is not a daily all-security
-snapshot and does not publish the exact rupee upper/lower circuit prices.
-The daily `eq_band_changes_DDMMYYYY.csv` report remains the source used by
-the current ETL for next-session band updates. The historical report has not
-yet been integrated into the annual archive; its download/API contract and
-historical coverage still need validation.
+**Separate historical change-event source:** NSE exposes a
+[Historical Price Band Changes report](https://www.nseindia.com/reports/price-band-changes).
+Its visible table columns are `Sr. No`, `Effective date`, `Symbol`,
+`Security Name`, `From` and `To`, with a symbol filter, CSV download,
+preset ranges (1D through 1Y) and a custom range. The `From`/`To` fields
+describe the old and new band values; they are not rupee upper/lower circuit
+prices. This is useful for recording band-change events, but it is not a
+daily all-security snapshot. The daily `eq_band_changes_DDMMYYYY.csv`
+report remains the source used by the current ETL for next-session band
+updates. The historical report has not yet been integrated into the annual
+archive; its underlying download/API contract and maximum historical
+coverage still need validation.
 
 ### Historical backfill validation
 
